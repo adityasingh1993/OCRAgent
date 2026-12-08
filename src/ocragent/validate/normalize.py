@@ -173,10 +173,14 @@ def normalize(value: Any, field: FieldSpec, template: Template, text_case: str =
         d = re.sub(r"[^0-9A-Za-z]", "", s).upper()
         return d, None
     if t == FieldType.state:
-        return s.upper().replace(".", ""), None
+        return re.sub(r"\s+", "", s).upper().replace(".", ""), None
     if t == FieldType.id:
         return re.sub(r"\s+", "", s), None
-    # text / name
+    # text / name: collapse spaced single-character comb-box output like "F R A N K"
+    if field.style == "comb":
+        tokens = s.split(" ")
+        if len(tokens) >= 3 and sum(len(tok) == 1 for tok in tokens) >= 0.8 * len(tokens):
+            s = "".join(tokens)
     if text_case == "upper":
         s = s.upper()
     elif text_case == "title":

@@ -77,7 +77,8 @@ class Pipeline:
         tic = time.time()
         votes = 1 if s.mode == "fast" else max(1, s.reading.page_votes)
         for vote in read_page(m.primary, work, t, fields, votes, s.reading.sample_temperature,
-                              s.reading.max_tokens_page, s.reading.max_page_side):
+                              s.reading.max_tokens_page, s.reading.max_page_side,
+                              chunk_size=s.reading.page_chunk_size):
             for k, c in vote.items():
                 cands[k].append(c)
         timings["page_read"] = time.time() - tic

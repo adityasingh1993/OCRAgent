@@ -32,6 +32,7 @@ mode: max
 
 reading:
   page_votes: 3               # whole-page reads (1st at temperature 0, rest sampled)
+  page_chunk_size: 18         # max fields per whole-page call (prevents attention drift & context overflow)
   crop_votes: 2
   sample_temperature: 0.4
   max_tokens_page: 6144

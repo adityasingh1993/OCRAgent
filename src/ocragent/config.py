@@ -26,6 +26,7 @@ class ModelSettings(BaseModel):
 
 class ReadingSettings(BaseModel):
     page_votes: int = 3
+    page_chunk_size: int = 18
     crop_votes: int = 2
     sample_temperature: float = 0.4
     max_tokens_page: int = 6144

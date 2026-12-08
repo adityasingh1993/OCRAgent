@@ -8,7 +8,8 @@ phone_country: BR
 description: Newborn screening collection card of Hospital Materno Infantil Presidente Vargas, Porto Alegre (RS).
   Mix of comb boxes and free cursive lines.
 layout_notes:
-  - "Options (SEXO, GÊMEOS, PREMATURO, RAÇA/COR, ALIMENTAÇÃO, TRANSFUSÃO, CORTICÓIDE, ÍLEO MECONIAL) are selected by circling them, by an X over the box, OR by striking through the printed option word. All three mean SELECTED."
+  - "Options (SEXO, GÊMEOS, PREMATURO, RAÇA/COR, ALIMENTAÇÃO, TRANSFUSÃO, CORTICÓIDE, ÍLEO MECONIAL) are selected by circling the box, drawing an X over the box, OR striking through the printed option word. For S/N pairs, [S] (yes) is the LEFT box and [N] (no) is the RIGHT box—check carefully which of the two boxes has the circle or X."
+  - "For SEXO, the boxes from left to right are [F] (female), [M] (male), [INDEFINIDO]."
   - "RN = recém-nascido (newborn) full name; MÃE = mother's full name. Names are written one letter per box, sometimes without spaces."
   - "Dates are DD/MM/YY or DD/MM/YYYY."
   - "TEL has two phone numbers separated by the printed letter 'E'. The area code may be printed '(51)' at the start."
@@ -74,7 +75,7 @@ fields:
     label: "A MÃE USOU CORTICÓIDE NA ÚLTIMA QUINZENA DE GESTAÇÃO?"
     type: choice
     options: [{value: "yes", label: S}, {value: "no", label: N}]
-  - {key: mother.corticoid_name, label: "QUAL (corticoid name)", type: text, hint: "Transcribe as written even if misspelled."}
+  - {key: mother.corticoid_name, label: "QUAL (corticoid name)", type: text, hint: "Handwritten medication name right after 'QUAL:' on the corticoid line (ABOVE the ENDEREÇO line). Return null if blank; NEVER read the street address from ENDEREÇO below."}
   - key: baby.meconium_ileus
     label: "ÍLEO MECONIAL"
     type: choice

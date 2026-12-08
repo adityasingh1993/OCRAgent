@@ -55,16 +55,17 @@ Extract these fields (one JSON object per line: key, printed label, type, format
 
 Rules:
 1. Transcribe handwriting EXACTLY as written (keep spelling, digits, punctuation). Do not translate or correct.
-2. Dates/times: copy the digits as written including separators (e.g. "03/22/25", "050526", "14:23"). Do not reformat.
-3. If a value was overwritten/corrected, return the FINAL intended value and set "c": true.
-4. If a value is completely crossed out (cancelled) with no replacement, return null and set "x": true.
-5. Empty field -> null. Do NOT infer from other fields or from printed placeholder text.
-6. choice -> the option key; multi_choice -> list of option keys; checkbox -> true/false.
-7. If you cannot read part of a value with certainty set "u": true (still give your best reading).
-8. Printed (pre-printed) serial numbers count as values when a field asks for them.
+2. For comb boxes (one character per box): join letters into normal words (no spaces between consecutive letter boxes; use a space only where an empty box separates words). Stop where handwriting ends—NEVER transcribe faint printed placeholder words inside boxes (e.g. LAST NAME, FIRST NAME, ADDRESS, CITY, FACILITY, #).
+3. Dates/times: copy the digits as written including separators (e.g. "03/22/25", "050526", "14:23"). Do not reformat.
+4. Overwritten/corrected value -> wrap as {{"v": <final value>, "c": true}}.
+5. Completely crossed-out (cancelled) value with no replacement -> {{"v": null, "x": true}}.
+6. Empty field (or choice row with NO option marked, or box containing only printed prompt text) -> null. NEVER shift a value from an adjacent line into an empty field.
+7. choice -> option key string (or null if none marked); multi_choice -> list of marked option keys (or [] if none); checkbox -> true/false.
+8. If uncertain about handwriting -> wrap as {{"v": <best reading>, "u": true}}.
+9. Pre-printed serial/barcode numbers count as values ONLY for fields whose label asks for SN/serial/barcode.
 
-Return JSON: {{"fields": {{"<key>": {{"v": <value or null>, "c": false, "x": false, "u": false}}, ...}}}}
-Include every key listed above exactly once."""
+Return COMPACT JSON mapping every listed key directly to its value (only use {{"v": ..., "c"|"x"|"u": true}} when rules 4, 5, or 8 apply):
+{{"fields": {{"<key>": <value or null>, ...}}}}"""
 
 
 def crop_prompt(t: Template, f: FieldSpec) -> str:

@@ -7,8 +7,9 @@ date_format: MMDDYY
 phone_country: US
 description: Ohio NBS card with numbered fields (1)-(51). Values are written one character per red comb box.
 layout_notes:
-  - "Fields are numbered (1) to (51); use the numbers to find each field."
-  - "Handwritten values are written one character per red box. Faint red printed placeholder words inside the boxes (e.g. 'LAST NAME', 'FIRST NAME', 'ADDRESS', 'CITY', '#') are NOT values."
+  - "Fields are numbered (1) to (51) in parentheses at the left of each field; ALWAYS match the exact field number (e.g. (34) vs (35)) so blank lines never cause vertical shifting."
+  - "Handwritten values are written one character per red box. Faint red printed placeholder words inside empty boxes (e.g. 'LAST NAME', 'FIRST NAME', 'ALIAS', 'MED PRACTICE NAME', 'ADDRESS', 'CITY', 'FACILITY', '#') are NOT values—return null if a line has no dark handwritten ink, and stop reading where handwriting ends."
+  - "For bubble choices, return null (or [] for multi_choice) if NO bubble in that numbered item is darkened."
   - "Dates are 6 digits MMDDYY in boxes (e.g. 050526 = May 5, 2026). Times are 4 digits military HHMM."
   - "Options are selected by filling/darkening the bubble."
   - "If a digit is overwritten with another digit, the final digit counts."
@@ -116,8 +117,8 @@ fields:
   - {key: pcp.last_name, label: "(32) LAST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
   - {key: pcp.first_name, label: "(33) FIRST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
   - {key: pcp.provider_id, label: "(33) small numeric boxes at the right end of line 33", type: id, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.practice_name, label: "(34) MEDICAL PRACTICE NAME", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.address_street, label: "(35) ADDRESS", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.practice_name, label: "(34) MED PRACTICE NAME", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb, hint: "Line (34) ONLY—return null if line (34) has no handwriting; do NOT read the street address from line (35)."}
+  - {key: pcp.address_street, label: "(35) ADDRESS", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb, hint: "Line (35) street address."}
   - {key: pcp.city, label: "(36) CITY", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
   - {key: pcp.state, label: "(37) STATE", type: state, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_state], style: comb}
   - {key: pcp.zip, label: "(38) ZIP", type: postcode, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_zip], style: comb}
@@ -138,7 +139,7 @@ fields:
     label: "(46) SPECIMEN TYPE"
     type: choice
     options: [{value: initial, label: INITIAL}, {value: repeat, label: REPEAT}, {value: unknown, label: UNKNOWN}]
-  - {key: specimen.submitting_facility, label: "(47) submitting FACILITY", type: text, section: "SPECIMEN COLLECTION", style: comb}
+  - {key: specimen.submitting_facility, label: "(47) submitting FACILITY", type: text, section: "SPECIMEN COLLECTION", style: comb, hint: "Read ONLY the dark handwritten letters on line (47); ignore the faint red printed word 'FACILITY' in the remaining boxes."}
   - key: specimen.source
     label: "(48) SOURCE OF SPECIMEN"
     type: choice

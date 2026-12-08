@@ -9,7 +9,10 @@ description: Revvity-processed Nebraska NBS card. Upper-left block has labels le
   columns have values written ON the line ABOVE the printed label.
 layout_notes:
   - "Upper-left block (Birth, Collection, Collector's initials, NICU, ...): value is to the RIGHT of the label."
-  - "Lower-left (baby/mother names, address) and right column (submitter, physicians): the handwritten value is on the line ABOVE its printed label."
+  - "CRITICAL LAYOUT RULE: In the lower-left blocks (Baby, Mother) and the entire right column (Submitter, Physicians), the printed caption sits UNDERNEATH the horizontal line where the value is written! Always read the handwriting DIRECTLY ABOVE each printed caption—NEVER read the handwriting below the caption."
+  - "Baby block lines from top to bottom: (Line 1, above 'Baby's last name') = baby.last_name; (Line 2, above 'First name' / 'Middle') = baby.first_name on left, baby.middle_name on right; (Line 3, above 'Patient Record Number') = baby.medical_record_number; (Line 4, above 'Place of Birth') = baby.place_of_birth."
+  - "Mother block lines from top to bottom: (Line 1, above 'Mother's last name') = mother.last_name; (Line 2, above 'First name' / 'Middle') = mother.first_name on left, mother.middle_name on right; (Line 3, above 'Address') = mother.address_street; (Line 4, above 'City / State / ZIP') = mother.city, mother.state, mother.zip."
+  - "Right column lines from top to bottom: (Line 1, above 'Name of Submitter / Facility') = submitter.name; (Line 2, above 'City / State (if other than NE)') = submitter.city on left, submitter.state on right; (Line 3, above 'Name of Ordering Physician') = physician.ordering_name; (Line 4, above 'Ordering Physician's Phone') = physician.ordering_phone; (Line 5, above 'Name of Physician following baby post-discharge') = physician.followup_name; (Line 6, above 'Post-discharge Physician's Phone') = physician.followup_phone."
   - "Dates are written in three parts separated by '/': month / day / year. Times are military (24h)."
   - "The serial number (e.g. NE24001898) is printed vertically on the right edge and again under the barcode."
   - "Text that is struck through with a line is cancelled."
@@ -57,6 +60,7 @@ fields:
   - key: baby.tpn_interrupted_3h
     label: "If TPN yes, was it interrupted 3 hours before taking this specimen"
     type: choice
+    hint: "Return null if neither Yes nor No box is marked on this line."
     options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
   - key: baby.meconium_ileus
     label: "Baby has Meconium Ileus or other bowel obstruction"

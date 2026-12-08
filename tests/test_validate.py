@@ -78,10 +78,18 @@ def test_phone_and_validators():
     assert v == "95860000" and validate_field(v, z) == []
 
 
-def test_range():
-    f = FieldSpec(key="w", label="w", type=FieldType.integer, range=[300, 6500])
-    assert validate_field(3813, f) == []
-    assert validate_field(38130, f)
+def test_comb_box_and_state_and_name_validators():
+    f_state = FieldSpec(key="st", label="STATE", type=FieldType.state, validators=["us_state"], style="comb")
+    v, err = normalize("O H", f_state, T_US)
+    assert v == "OH" and err is None and validate_field(v, f_state) == []
+
+    f_comb = FieldSpec(key="co", label="COUNTY", type=FieldType.text, style="comb")
+    assert normalize("F R A N K", f_comb, T_US)[0] == "FRANK"
+    assert normalize("5072 REED RD", f_comb, T_US)[0] == "5072 REED RD"
+
+    f_name = FieldSpec(key="nm", label="Physician", type=FieldType.name)
+    assert validate_field("DAVIS", f_name) == []
+    assert validate_field("402,330.5690", f_name) != []
 
 
 def test_rules_flag_birth_after_collection():

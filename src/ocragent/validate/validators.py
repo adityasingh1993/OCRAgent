@@ -71,6 +71,8 @@ def validate_field(value: Any, field: FieldSpec, today: dt.date | None = None) -
         lo, hi = field.range
         if not (lo <= value <= hi):
             errs.append(f"out of plausible range [{lo}, {hi}]")
+    if field.type == FieldType.name and isinstance(value, str) and re.search(r"\d{3,}", value):
+        errs.append("name contains digits (possible field shift)")
     if field.type == FieldType.date and isinstance(value, str):
         try:
             d = dt.date.fromisoformat(value)

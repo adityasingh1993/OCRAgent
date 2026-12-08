@@ -34,32 +34,44 @@ def _flag(d: dict, k: str) -> bool:
 
 
 # ------------------------------------------------------------------ page reader
+def _chunk_fields(fields: list[FieldSpec], chunk_size: int) -> list[list[FieldSpec]]:
+    if chunk_size <= 0 or len(fields) <= chunk_size:
+        return [fields]
+    n_chunks = (len(fields) + chunk_size - 1) // chunk_size
+    step = (len(fields) + n_chunks - 1) // n_chunks
+    return [fields[i:i + step] for i in range(0, len(fields), step)]
+
+
 def read_page(vlm: VLM, page: Image.Image, t: Template, fields: list[FieldSpec], votes: int,
-              temperature: float, max_tokens: int, max_side: int) -> list[dict[str, Candidate]]:
-    """Whole-page extraction, `votes` times. Returns one {key: Candidate} dict per vote."""
+              temperature: float, max_tokens: int, max_side: int,
+              chunk_size: int = 30) -> list[dict[str, Candidate]]:
+    """Whole-page extraction, `votes` times. Splits large forms (>chunk_size fields) into balanced batches."""
     img = resize_max(page, max_side)
-    prompt = prompts.page_prompt(t, fields)
+    chunks = _chunk_fields(fields, chunk_size)
     results = []
     for i in range(votes):
         temp = 0.0 if i == 0 else temperature
-        try:
-            data = vlm.generate_json(prompt, [img], prompts.SYSTEM, max_tokens=max_tokens, temperature=temp)
-        except Exception as e:
-            log.warning("page read %d failed: %s", i, e)
-            continue
-        fdata = data.get("fields", data) if isinstance(data, dict) else {}
         vote: dict[str, Candidate] = {}
-        for f in fields:
-            item = fdata.get(f.key)
-            if item is None:
+        for ci, chunk in enumerate(chunks):
+            prompt = prompts.page_prompt(t, chunk)
+            try:
+                data = vlm.generate_json(prompt, [img], prompts.SYSTEM, max_tokens=max_tokens, temperature=temp)
+            except Exception as e:
+                log.warning("page read %d (chunk %d/%d) failed: %s", i, ci + 1, len(chunks), e)
                 continue
-            if not isinstance(item, dict):
-                item = {"v": item}
-            vote[f.key] = Candidate(
-                reader=f"page:{vlm.name}#{i}", family="page", raw=item.get("v"), weight=1.0 / votes,
-                corrected=_flag(item, "c"), cancelled=_flag(item, "x"), unsure=_flag(item, "u"),
-            )
-        results.append(vote)
+            fdata = data.get("fields", data) if isinstance(data, dict) else {}
+            for f in chunk:
+                if f.key not in fdata:
+                    continue
+                item = fdata[f.key]
+                if not (isinstance(item, dict) and "v" in item):
+                    item = {"v": item}
+                vote[f.key] = Candidate(
+                    reader=f"page:{vlm.name}#{i}", family="page", raw=item.get("v"), weight=1.0 / votes,
+                    corrected=_flag(item, "c"), cancelled=_flag(item, "x"), unsure=_flag(item, "u"),
+                )
+        if vote:
+            results.append(vote)
     return results
 
 

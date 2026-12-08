@@ -55,7 +55,7 @@ fields:
   - {key: baby.multiple_birth, label: "Mehrling - ja (checkbox)", type: checkbox}
   - {key: baby.gestational_age_weeks, label: "Gestationsalter (SSW)", type: integer, range: [20, 45], style: comb}
   - {key: baby.nationality, label: "Nationalität (Angabe freiwillig)", type: text, hint: "Note: the black oval around 'D' is PRE-PRINTED on every blank card. Return null unless 'D' is additionally marked/crossed by hand or text is handwritten after 'oder'."}
-  - {key: remarks, label: "Sonstiges (positive Familienanamnese, Protein in PE, Screening verweigert, Nummer der Erstscreeningkarte, Namen der Medikamente)", type: text}
+  - {key: remarks, label: "Sonstiges", type: text, hint: "Large pink box below Telefonnummer. Return null if nothing is handwritten inside; NEVER transcribe the printed pink text 'Sonstiges (positive Familienanamnese, ...)'."}
   - key: specimen.card_type
     label: "PFLICHTFELDER: Erstkarte / Folgekarte"
     type: choice

@@ -140,17 +140,42 @@ Writes `outputs/eval_report.md`, `outputs/errors.csv`, and `outputs/calibration_
 
 ---
 
-## Running with Ollama / vLLM (Windows or Linux)
+## Running with `mlx_vlm.server`, Ollama, or vLLM
 
-Any OpenAI-compatible vision server works without code changes. Create `config/settings.local.yaml` (git-ignored):
+Any OpenAI-compatible vision server works via `backend: openai`. Create `config/settings.local.yaml` (git-ignored):
 
+**Option A — Separate `mlx_vlm.server` ports (recommended on 64 GB Mac to keep all models hot in memory with zero reload swaps):**
+```bash
+# Terminal 1 (primary 8B)
+mlx_vlm.server --port 8111
+# Terminal 2 (OCR specialist)
+mlx_vlm.server --port 8112
+# Terminal 3 (optional 32B escalation)
+mlx_vlm.server --port 8113
+```
 ```yaml
 backend: openai
 openai:
-  base_url: http://localhost:11434/v1   # Ollama (or http://localhost:8000/v1 for vLLM)
+  base_url: http://localhost:8111/v1
+  primary_url: http://localhost:8111/v1
+  ocr_url: http://localhost:8112/v1
+  escalation_url: http://localhost:8113/v1
   api_key: local
 models:
-  primary: qwen2.5vl:7b                 # or qwen3-vl:8b
+  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
+  ocr: mlx-community/PaddleOCR-VL-8bit
+  escalation: mlx-community/Qwen3-VL-32B-Instruct-4bit   # or null
+mode: max
+```
+
+**Option B — Single shared server (1 `mlx_vlm.server` port or Ollama):**
+```yaml
+backend: openai
+openai:
+  base_url: http://localhost:8111/v1   # or http://localhost:11434/v1 for Ollama
+  api_key: local
+models:
+  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
   escalation: null
   ocr: null
 mode: accurate

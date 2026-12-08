@@ -7,7 +7,11 @@
 backend: mlx
 
 openai:
-  base_url: http://localhost:11434/v1     # Ollama default
+  base_url: http://localhost:11434/v1     # default shared server (Ollama / single mlx_vlm.server)
+  # Optional per-model URLs when running separate mlx_vlm.server / vLLM instances on different ports:
+  primary_url: null                       # e.g. http://localhost:8111/v1
+  ocr_url: null                           # e.g. http://localhost:8112/v1
+  escalation_url: null                    # e.g. http://localhost:8113/v1
   api_key: "local"
   timeout_s: 600
 

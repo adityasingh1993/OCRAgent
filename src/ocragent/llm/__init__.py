@@ -15,7 +15,7 @@ class ModelSet:
     ocr_prompt: str = "OCR:"
 
 
-def make_vlm(model_id: str, settings: Settings) -> VLM:
+def make_vlm(model_id: str, settings: Settings, base_url: str | None = None) -> VLM:
     if settings.backend == "mlx":
         from .mlx_backend import MLXVLM
 
@@ -23,15 +23,15 @@ def make_vlm(model_id: str, settings: Settings) -> VLM:
     from .openai_compat import OpenAICompatVLM
 
     o = settings.openai
-    return OpenAICompatVLM(model_id, o.base_url, o.api_key, o.timeout_s)
+    return OpenAICompatVLM(model_id, base_url or o.base_url, o.api_key, o.timeout_s)
 
 
 def build_models(settings: Settings) -> ModelSet:
-    m = settings.models
+    m, o = settings.models, settings.openai
     return ModelSet(
-        primary=make_vlm(m.primary, settings),
-        escalation=make_vlm(m.escalation, settings) if m.escalation else None,
-        ocr=make_vlm(m.ocr, settings) if m.ocr else None,
+        primary=make_vlm(m.primary, settings, o.primary_url),
+        escalation=make_vlm(m.escalation, settings, o.escalation_url) if m.escalation else None,
+        ocr=make_vlm(m.ocr, settings, o.ocr_url) if m.ocr else None,
         ocr_prompt=m.ocr_prompt,
     )
 

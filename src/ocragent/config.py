@@ -13,6 +13,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 class OpenAISettings(BaseModel):
     base_url: str = "http://localhost:11434/v1"
+    primary_url: Optional[str] = None      # optional per-model server port override (e.g. mlx_vlm.server / vLLM)
+    escalation_url: Optional[str] = None
+    ocr_url: Optional[str] = None
     api_key: str = "local"
     timeout_s: float = 600
 

@@ -160,7 +160,8 @@ def template_draft(
     from .llm import make_vlm
 
     s = _settings(config, backend, None, None)
-    vlm = make_vlm(s.models.escalation or s.models.primary, s)
+    vlm = make_vlm(s.models.escalation or s.models.primary, s,
+                   s.openai.escalation_url if s.models.escalation else s.openai.primary_url)
     out = draft_template(vlm, image, id, name, country, locale, date_format, s.resolve(s.paths.master_schema),
                          s.resolve("assets"), s.resolve(s.paths.templates), locate=not no_locate)
     console.print(f"Draft written to {out}. Review it, rename to {id}.yaml, then run `ocragent template check`.")
@@ -176,7 +177,8 @@ def template_add_rois(
     from .llm import make_vlm
 
     s = _settings(config, backend, None, None)
-    vlm = make_vlm(s.models.escalation or s.models.primary, s)
+    vlm = make_vlm(s.models.escalation or s.models.primary, s,
+                   s.openai.escalation_url if s.models.escalation else s.openai.primary_url)
     out = add_rois(vlm, template_file, image, s.resolve("assets"))
     console.print(f"ROI proposal written to {out}. Review with `ocragent template preview`, then replace the original.")
 
@@ -272,7 +274,7 @@ def doctor(config: Optional[Path] = typer.Option(None), backend: Optional[str] =
     console.print(f"platform={platform.platform()} python={platform.python_version()} backend={s.backend}")
     reg = TemplateRegistry(s.resolve(s.paths.templates), s.resolve("assets"))
     console.print(f"templates loaded: {len(reg)}")
-    vlm = make_vlm(s.models.primary, s)
+    vlm = make_vlm(s.models.primary, s, s.openai.primary_url)
     img = Image.new("RGB", (200, 60), "white")
     try:
         txt = vlm.generate("Reply with the single word OK.", [img], max_tokens=256)

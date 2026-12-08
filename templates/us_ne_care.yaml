@@ -5,96 +5,576 @@ country: US
 locale: en-US
 date_format: MM/DD/YY
 phone_country: US
-description: Revvity-processed Nebraska NBS card. Upper-left block has labels left of values; lower-left and right
-  columns have values written ON the line ABOVE the printed label.
+description: Revvity-processed Nebraska NBS card. Upper-left block has labels left
+  of values; lower-left and right columns have values written ON the line ABOVE the
+  printed label.
 layout_notes:
-  - "Upper-left block (Birth, Collection, Collector's initials, NICU, ...): value is to the RIGHT of the label."
-  - "CRITICAL LAYOUT RULE: In the lower-left blocks (Baby, Mother) and the entire right column (Submitter, Physicians), the printed caption sits UNDERNEATH the horizontal line where the value is written! Always read the handwriting DIRECTLY ABOVE each printed caption—NEVER read the handwriting below the caption."
-  - "Baby block lines from top to bottom: (Line 1, above 'Baby's last name') = baby.last_name; (Line 2, above 'First name' / 'Middle') = baby.first_name on left, baby.middle_name on right; (Line 3, above 'Patient Record Number') = baby.medical_record_number; (Line 4, above 'Place of Birth') = baby.place_of_birth."
-  - "Mother block lines from top to bottom: (Line 1, above 'Mother's last name') = mother.last_name; (Line 2, above 'First name' / 'Middle') = mother.first_name on left, mother.middle_name on right; (Line 3, above 'Address') = mother.address_street; (Line 4, above 'City / State / ZIP') = mother.city, mother.state, mother.zip."
-  - "Right column lines from top to bottom: (Line 1, above 'Name of Submitter / Facility') = submitter.name; (Line 2, above 'City / State (if other than NE)') = submitter.city on left, submitter.state on right; (Line 3, above 'Name of Ordering Physician') = physician.ordering_name; (Line 4, above 'Ordering Physician's Phone') = physician.ordering_phone; (Line 5, above 'Name of Physician following baby post-discharge') = physician.followup_name; (Line 6, above 'Post-discharge Physician's Phone') = physician.followup_phone."
-  - "Dates are written in three parts separated by '/': month / day / year. Times are military (24h)."
-  - "The serial number (e.g. NE24001898) is printed vertically on the right edge and again under the barcode."
-  - "Text that is struck through with a line is cancelled."
-mark_semantics: [x, tick, fill]
+- 'Upper-left block (Birth, Collection, Collector''s initials, NICU, ...): value is
+  to the RIGHT of the label.'
+- 'CRITICAL LAYOUT RULE: In the lower-left blocks (Baby, Mother) and the entire right
+  column (Submitter, Physicians), the printed caption sits UNDERNEATH the horizontal
+  line where the value is written! Always read the handwriting DIRECTLY ABOVE each
+  printed caption—NEVER read the handwriting below the caption.'
+- 'Baby block lines from top to bottom: (Line 1, above ''Baby''s last name'') = baby.last_name;
+  (Line 2, above ''First name'' / ''Middle'') = baby.first_name on left, baby.middle_name
+  on right; (Line 3, above ''Patient Record Number'') = baby.medical_record_number;
+  (Line 4, above ''Place of Birth'') = baby.place_of_birth.'
+- 'Mother block lines from top to bottom: (Line 1, above ''Mother''s last name'')
+  = mother.last_name; (Line 2, above ''First name'' / ''Middle'') = mother.first_name
+  on left, mother.middle_name on right; (Line 3, above ''Address'') = mother.address_street;
+  (Line 4, above ''City / State / ZIP'') = mother.city, mother.state, mother.zip.'
+- 'Right column lines from top to bottom: (Line 1, above ''Name of Submitter / Facility'')
+  = submitter.name; (Line 2, above ''City / State (if other than NE)'') = submitter.city
+  on left, submitter.state on right; (Line 3, above ''Name of Ordering Physician'')
+  = physician.ordering_name; (Line 4, above ''Ordering Physician''s Phone'') = physician.ordering_phone;
+  (Line 5, above ''Name of Physician following baby post-discharge'') = physician.followup_name;
+  (Line 6, above ''Post-discharge Physician''s Phone'') = physician.followup_phone.'
+- 'Dates are written in three parts separated by ''/'': month / day / year. Times
+  are military (24h).'
+- The serial number (e.g. NE24001898) is printed vertically on the right edge and
+  again under the barcode.
+- Text that is struck through with a line is cancelled.
+mark_semantics:
+- x
+- tick
+- fill
 identify:
-  anchors: ["NEBRASKA NEWBORN SCREENING PROGRAM", "COLLECTION AND REPORTING (CARE) FORM"]
-  serial_regex: "^NE\\d{8}$"
-reference_image: null   # set after `ocragent template add-rois` (stored in git-ignored assets/)
-dropout_colors: []      # black & white form
+  anchors:
+  - NEBRASKA NEWBORN SCREENING PROGRAM
+  - COLLECTION AND REPORTING (CARE) FORM
+  serial_regex: ^NE\d{8}$
+reference_image: us_ne_care_v1_ref.png
+dropout_colors: []
 fields:
-  - {key: form.serial_number, label: "SN (printed serial, e.g. NE24001898)", type: id, regex: "^NE\\d{8}$", style: printed, required: true}
-  - {key: baby.birth_date, label: "Birth Date", type: date, required: true}
-  - {key: baby.birth_time, label: "Birth Time (Military)", type: time}
-  - {key: specimen.collection_date, label: "Collection Date", type: date, required: true}
-  - {key: specimen.collection_time, label: "Collection Time (Military)", type: time}
-  - {key: specimen.collector_initials, label: "Collector's initials", type: text}
-  - {key: baby.gestational_age_weeks, label: "Gestational Age", type: integer, range: [20, 45]}
-  - {key: baby.birth_weight_g, label: "Birth Weight (Grams)", type: integer, range: [300, 6500]}
-  - key: baby.nicu_admit
-    label: "NICU Admit"
-    type: choice
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - key: baby.cchd_test
-    label: "CCHD Test"
-    type: choice
-    options: [{value: pass, label: Pass}, {value: fail, label: Fail}, {value: not_done, label: Not Done}]
-  - key: specimen.type
-    label: "Is this specimen"
-    type: choice
-    options:
-      - {value: initial, label: "Initial specimen"}
-      - {value: repeat_48_72h, label: "48-72 hour repeat"}
-      - {value: other_repeat, label: "Other repeat"}
-      - {value: repeat_28d_discharge, label: "28 day/ discharge repeat for a < 2000 gram birth"}
-  - key: baby.transfused
-    label: "Has baby EVER been transfused"
-    type: choice
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - {key: baby.last_transfusion_date, label: "If Yes, Date last transfused", type: date}
-  - {key: baby.last_transfusion_time, label: "Time (Military) of last transfusion", type: time}
-  - key: baby.tpn
-    label: "Baby receiving TPN"
-    type: choice
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - key: baby.tpn_interrupted_3h
-    label: "If TPN yes, was it interrupted 3 hours before taking this specimen"
-    type: choice
-    hint: "Return null if neither Yes nor No box is marked on this line."
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - key: baby.meconium_ileus
-    label: "Baby has Meconium Ileus or other bowel obstruction"
-    type: choice
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - {key: baby.last_name, label: "Baby's last name", type: name, section: baby, required: true}
-  - {key: baby.first_name, label: "First name", type: name, section: baby}
-  - {key: baby.middle_name, label: "Middle", type: name, section: baby}
-  - {key: baby.medical_record_number, label: "Patient Record Number", type: id, section: baby}
-  - {key: baby.place_of_birth, label: "Place of Birth", type: text, section: baby}
-  - key: baby.home_birth
-    label: "Home Birth"
-    type: choice
-    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
-  - key: baby.sex
-    label: "Sex"
-    type: choice
-    options: [{value: male, label: M}, {value: female, label: F}, {value: unknown, label: Unknown}]
-  - {key: mother.last_name, label: "Mother's last name", type: name, section: mother}
-  - {key: mother.first_name, label: "First name (mother)", type: name, section: mother}
-  - {key: mother.middle_name, label: "Middle (mother)", type: name, section: mother}
-  - {key: mother.address_street, label: "Address", type: text, section: mother}
-  - {key: mother.city, label: "City", type: text, section: mother}
-  - {key: mother.state, label: "State", type: state, section: mother, validators: [us_state]}
-  - {key: mother.zip, label: "ZIP", type: postcode, section: mother, validators: [us_zip]}
-  - {key: mother.phone, label: "Mother's Phone", type: phone, section: mother, validators: [us_phone]}
-  - {key: mother.birth_date, label: "Mother's DOB", type: date, section: mother}
-  - {key: submitter.name, label: "Name of Submitter / Facility", type: text, section: right column}
-  - {key: submitter.city, label: "City (submitter)", type: text, section: right column}
-  - {key: submitter.state, label: "State (if other than NE)", type: state, section: right column, validators: [us_state]}
-  - {key: physician.ordering_name, label: "Name of Ordering Physician", type: name, section: right column}
-  - {key: physician.ordering_phone, label: "Ordering Physician's Phone", type: phone, section: right column, validators: [us_phone]}
-  - {key: physician.followup_name, label: "Name of Physician following baby post-discharge", type: name, section: right column}
-  - {key: physician.followup_phone, label: "Post-discharge Physician's Phone", type: phone, section: right column, validators: [us_phone]}
+- key: form.serial_number
+  label: SN (printed serial, e.g. NE24001898)
+  type: id
+  regex: ^NE\d{8}$
+  style: printed
+  required: true
+  roi:
+  - 0.705
+  - 0.898
+  - 0.855
+  - 0.945
+- key: baby.birth_date
+  label: Birth Date
+  type: date
+  required: true
+  roi:
+  - 0.14
+  - 0.068
+  - 0.262
+  - 0.11
+- key: baby.birth_time
+  label: Birth Time (Military)
+  type: time
+  roi:
+  - 0.296
+  - 0.068
+  - 0.388
+  - 0.11
+- key: specimen.collection_date
+  label: Collection Date
+  type: date
+  required: true
+  roi:
+  - 0.14
+  - 0.106
+  - 0.262
+  - 0.148
+- key: specimen.collection_time
+  label: Collection Time (Military)
+  type: time
+  roi:
+  - 0.296
+  - 0.106
+  - 0.388
+  - 0.148
+- key: specimen.collector_initials
+  label: Collector's initials
+  type: text
+  roi:
+  - 0.135
+  - 0.144
+  - 0.205
+  - 0.18
+- key: baby.gestational_age_weeks
+  label: Gestational Age
+  type: integer
+  range:
+  - 20
+  - 45
+  roi:
+  - 0.308
+  - 0.144
+  - 0.37
+  - 0.18
+- key: baby.birth_weight_g
+  label: Birth Weight (Grams)
+  type: integer
+  range:
+  - 300
+  - 6500
+  roi:
+  - 0.45
+  - 0.138
+  - 0.525
+  - 0.18
+- key: baby.nicu_admit
+  label: NICU Admit
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.118
+    - 0.183
+    - 0.142
+    - 0.214
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.178
+    - 0.183
+    - 0.204
+    - 0.214
+  roi:
+  - 0.116
+  - 0.18
+  - 0.232
+  - 0.216
+- key: baby.cchd_test
+  label: CCHD Test
+  type: choice
+  options:
+  - value: pass
+    label: Pass
+    roi:
+    - 0.348
+    - 0.183
+    - 0.372
+    - 0.214
+  - value: fail
+    label: Fail
+    roi:
+    - 0.412
+    - 0.183
+    - 0.436
+    - 0.214
+  - value: not_done
+    label: Not Done
+    roi:
+    - 0.466
+    - 0.183
+    - 0.492
+    - 0.214
+  roi:
+  - 0.345
+  - 0.18
+  - 0.558
+  - 0.216
+- key: specimen.type
+  label: Is this specimen
+  type: choice
+  options:
+  - value: initial
+    label: Initial specimen
+    roi:
+    - 0.13
+    - 0.218
+    - 0.156
+    - 0.248
+  - value: repeat_48_72h
+    label: 48-72 hour repeat
+    roi:
+    - 0.256
+    - 0.218
+    - 0.28
+    - 0.248
+  - value: other_repeat
+    label: Other repeat
+    roi:
+    - 0.028
+    - 0.254
+    - 0.052
+    - 0.284
+  - value: repeat_28d_discharge
+    label: 28 day/ discharge repeat for a < 2000 gram birth
+    roi:
+    - 0.142
+    - 0.254
+    - 0.166
+    - 0.284
+  roi:
+  - 0.025
+  - 0.216
+  - 0.48
+  - 0.286
+- key: baby.transfused
+  label: Has baby EVER been transfused
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.232
+    - 0.288
+    - 0.256
+    - 0.318
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.284
+    - 0.288
+    - 0.31
+    - 0.318
+  roi:
+  - 0.23
+  - 0.286
+  - 0.338
+  - 0.32
+- key: baby.last_transfusion_date
+  label: If Yes, Date last transfused
+  type: date
+  roi:
+  - 0.198
+  - 0.318
+  - 0.318
+  - 0.35
+- key: baby.last_transfusion_time
+  label: Time (Military) of last transfusion
+  type: time
+  roi:
+  - 0.36
+  - 0.318
+  - 0.44
+  - 0.35
+- key: baby.tpn
+  label: Baby receiving TPN
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.158
+    - 0.352
+    - 0.182
+    - 0.38
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.21
+    - 0.352
+    - 0.235
+    - 0.38
+  roi:
+  - 0.156
+  - 0.35
+  - 0.264
+  - 0.382
+- key: baby.tpn_interrupted_3h
+  label: If TPN yes, was it interrupted 3 hours before taking this specimen
+  type: choice
+  hint: Return null if neither Yes nor No box is marked on this line.
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.442
+    - 0.382
+    - 0.466
+    - 0.41
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.5
+    - 0.382
+    - 0.524
+    - 0.41
+  roi:
+  - 0.44
+  - 0.38
+  - 0.55
+  - 0.412
+- key: baby.meconium_ileus
+  label: Baby has Meconium Ileus or other bowel obstruction
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.362
+    - 0.412
+    - 0.386
+    - 0.442
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.42
+    - 0.412
+    - 0.446
+    - 0.442
+  roi:
+  - 0.36
+  - 0.41
+  - 0.47
+  - 0.444
+- key: baby.last_name
+  label: Baby's last name
+  type: name
+  section: baby
+  required: true
+  roi:
+  - 0.025
+  - 0.446
+  - 0.575
+  - 0.496
+- key: baby.first_name
+  label: First name
+  type: name
+  section: baby
+  roi:
+  - 0.025
+  - 0.506
+  - 0.305
+  - 0.552
+- key: baby.middle_name
+  label: Middle
+  type: name
+  section: baby
+  roi:
+  - 0.31
+  - 0.506
+  - 0.575
+  - 0.552
+- key: baby.medical_record_number
+  label: Patient Record Number
+  type: id
+  section: baby
+  roi:
+  - 0.025
+  - 0.556
+  - 0.575
+  - 0.598
+- key: baby.place_of_birth
+  label: Place of Birth
+  type: text
+  section: baby
+  roi:
+  - 0.025
+  - 0.606
+  - 0.575
+  - 0.648
+- key: baby.home_birth
+  label: Home Birth
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    roi:
+    - 0.112
+    - 0.665
+    - 0.136
+    - 0.694
+  - value: 'no'
+    label: 'No'
+    roi:
+    - 0.172
+    - 0.665
+    - 0.198
+    - 0.694
+  roi:
+  - 0.11
+  - 0.662
+  - 0.22
+  - 0.696
+- key: baby.sex
+  label: Sex
+  type: choice
+  options:
+  - value: male
+    label: M
+    roi:
+    - 0.304
+    - 0.665
+    - 0.33
+    - 0.694
+  - value: female
+    label: F
+    roi:
+    - 0.352
+    - 0.665
+    - 0.376
+    - 0.694
+  - value: unknown
+    label: Unknown
+    roi:
+    - 0.398
+    - 0.665
+    - 0.422
+    - 0.694
+  roi:
+  - 0.302
+  - 0.662
+  - 0.485
+  - 0.696
+- key: mother.last_name
+  label: Mother's last name
+  type: name
+  section: mother
+  roi:
+  - 0.025
+  - 0.7
+  - 0.575
+  - 0.744
+- key: mother.first_name
+  label: First name (mother)
+  type: name
+  section: mother
+  roi:
+  - 0.025
+  - 0.752
+  - 0.305
+  - 0.8
+- key: mother.middle_name
+  label: Middle (mother)
+  type: name
+  section: mother
+  roi:
+  - 0.31
+  - 0.752
+  - 0.575
+  - 0.8
+- key: mother.address_street
+  label: Address
+  type: text
+  section: mother
+  roi:
+  - 0.025
+  - 0.806
+  - 0.575
+  - 0.854
+- key: mother.city
+  label: City
+  type: text
+  section: mother
+  roi:
+  - 0.025
+  - 0.858
+  - 0.35
+  - 0.908
+- key: mother.state
+  label: State
+  type: state
+  section: mother
+  validators:
+  - us_state
+  roi:
+  - 0.355
+  - 0.858
+  - 0.445
+  - 0.908
+- key: mother.zip
+  label: ZIP
+  type: postcode
+  section: mother
+  validators:
+  - us_zip
+  roi:
+  - 0.45
+  - 0.858
+  - 0.575
+  - 0.908
+- key: mother.phone
+  label: Mother's Phone
+  type: phone
+  section: mother
+  validators:
+  - us_phone
+  roi:
+  - 0.13
+  - 0.912
+  - 0.32
+  - 0.96
+- key: mother.birth_date
+  label: Mother's DOB
+  type: date
+  section: mother
+  roi:
+  - 0.425
+  - 0.912
+  - 0.575
+  - 0.96
+- key: submitter.name
+  label: Name of Submitter / Facility
+  type: text
+  section: right column
+  roi:
+  - 0.6
+  - 0.082
+  - 0.895
+  - 0.142
+- key: submitter.city
+  label: City (submitter)
+  type: text
+  section: right column
+  roi:
+  - 0.6
+  - 0.16
+  - 0.74
+  - 0.21
+- key: submitter.state
+  label: State (if other than NE)
+  type: state
+  section: right column
+  validators:
+  - us_state
+  roi:
+  - 0.742
+  - 0.16
+  - 0.895
+  - 0.21
+- key: physician.ordering_name
+  label: Name of Ordering Physician
+  type: name
+  section: right column
+  roi:
+  - 0.6
+  - 0.226
+  - 0.895
+  - 0.27
+- key: physician.ordering_phone
+  label: Ordering Physician's Phone
+  type: phone
+  section: right column
+  validators:
+  - us_phone
+  roi:
+  - 0.6
+  - 0.286
+  - 0.895
+  - 0.334
+- key: physician.followup_name
+  label: Name of Physician following baby post-discharge
+  type: name
+  section: right column
+  roi:
+  - 0.6
+  - 0.352
+  - 0.895
+  - 0.398
+- key: physician.followup_phone
+  label: Post-discharge Physician's Phone
+  type: phone
+  section: right column
+  validators:
+  - us_phone
+  roi:
+  - 0.6
+  - 0.432
+  - 0.895
+  - 0.48
 rules:
-  - specimen.collection_date >= baby.birth_date
-  - mother.birth_date < baby.birth_date
+- specimen.collection_date >= baby.birth_date
+- mother.birth_date < baby.birth_date

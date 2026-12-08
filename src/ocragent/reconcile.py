@@ -84,12 +84,18 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
         conf *= 0.8
     res.confidence = round(conf, 3)
 
+    min_conf = d.verified_min_share
+    if d.category_min_confidence:
+        from .eval.calibrate import field_category
+
+        min_conf = max(min_conf, d.category_min_confidence.get(field_category(f.type), min_conf))
+
     if is_empty and f.type != FieldType.checkbox:
         n_page = sum(1 for c in cands if c.family == "page")
         res.status = "empty" if (share >= 0.999 and (n_page >= 2 or len(fams) >= 2)) else "low_confidence"
         if res.status == "empty" and f.required:
             res.status = "low_confidence"
-    elif (share >= d.verified_min_share and len(fams) >= d.verified_min_families
+    elif (share >= d.verified_min_share and res.confidence >= min_conf and len(fams) >= d.verified_min_families
           and not blocking_errors and not unsure):
         res.status = "verified"
     elif f.type == FieldType.checkbox and share >= 0.999 and len(cands) >= 2 and not blocking_errors:

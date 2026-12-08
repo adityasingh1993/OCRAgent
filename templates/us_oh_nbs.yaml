@@ -5,147 +5,970 @@ country: US
 locale: en-US
 date_format: MMDDYY
 phone_country: US
-description: Ohio NBS card with numbered fields (1)-(51). Values are written one character per red comb box.
+description: Ohio NBS card with numbered fields (1)-(51). Values are written one character
+  per red comb box.
 layout_notes:
-  - "Fields are numbered (1) to (51) in parentheses at the left of each field; ALWAYS match the exact field number (e.g. (34) vs (35)) so blank lines never cause vertical shifting."
-  - "Handwritten values are written one character per red box. Faint red printed placeholder words inside empty boxes (e.g. 'LAST NAME', 'FIRST NAME', 'ALIAS', 'MED PRACTICE NAME', 'ADDRESS', 'CITY', 'FACILITY', '#') are NOT values—return null if a line has no dark handwritten ink, and stop reading where handwriting ends."
-  - "For bubble choices, return null (or [] for multi_choice) if NO bubble in that numbered item is darkened."
-  - "Dates are 6 digits MMDDYY in boxes (e.g. 050526 = May 5, 2026). Times are 4 digits military HHMM."
-  - "Options are selected by filling/darkening the bubble."
-  - "If a digit is overwritten with another digit, the final digit counts."
-mark_semantics: [fill, x, tick]
+- Fields are numbered (1) to (51) in parentheses at the left of each field; ALWAYS
+  match the exact field number (e.g. (34) vs (35)) so blank lines never cause vertical
+  shifting.
+- Handwritten values are written one character per red box. Faint red printed placeholder
+  words inside empty boxes (e.g. 'LAST NAME', 'FIRST NAME', 'ALIAS', 'MED PRACTICE
+  NAME', 'ADDRESS', 'CITY', 'FACILITY', '#') are NOT values—return null if a line
+  has no dark handwritten ink, and stop reading where handwriting ends.
+- For bubble choices, return null (or [] for multi_choice) if NO bubble in that numbered
+  item is darkened.
+- Dates are 6 digits MMDDYY in boxes (e.g. 050526 = May 5, 2026). Times are 4 digits
+  military HHMM.
+- Options are selected by filling/darkening the bubble.
+- If a digit is overwritten with another digit, the final digit counts.
+mark_semantics:
+- fill
+- x
+- tick
 identify:
-  anchors: ["OHIO DEPT OF HEALTH NEWBORN SCREEN", "BABY'S INFORMATION", "PARENT/GUARDIAN'S INFORMATION"]
-  serial_regex: "^\\d{8}$"
-reference_image: null
+  anchors:
+  - OHIO DEPT OF HEALTH NEWBORN SCREEN
+  - BABY'S INFORMATION
+  - PARENT/GUARDIAN'S INFORMATION
+  serial_regex: ^\d{8}$
+reference_image: us_oh_nbs_v1_ref.png
 dropout_colors:
-  - {name: red_boxes, h: [160, 12], s_min: 50, v_min: 90}
+- name: red_boxes
+  h:
+  - 160
+  - 12
+  s_min: 50
+  v_min: 90
 fields:
-  - {key: form.serial_number, label: "SN (printed, next to the left barcode)", type: id, style: printed, regex: "^\\d{8}$", required: true}
-  - {key: baby.last_name, label: "(1) LAST NAME", type: name, section: "BABY'S INFORMATION", style: comb, required: true}
-  - {key: baby.first_name, label: "(2) FIRST NAME", type: name, section: "BABY'S INFORMATION", style: comb}
-  - {key: baby.alias, label: "(3) ALIAS", type: name, section: "BABY'S INFORMATION", style: comb}
-  - {key: baby.medical_record_number, label: "(4) medical record # (boxes ending with #)", type: id, section: "BABY'S INFORMATION", style: comb}
-  - key: baby.sex
-    label: "(5) SEX"
-    type: choice
-    options: [{value: female, label: FEMALE}, {value: male, label: MALE}, {value: ambiguous, label: AMBIGUOUS}, {value: unknown, label: UNKNOWN}]
-  - {key: baby.gestational_age_weeks, label: "(6) GEST (WK)", type: integer, range: [20, 45], style: comb, hint: "Digits may be overwritten; give the final number."}
-  - {key: baby.birth_date, label: "(7) BIRTH DATE", type: date, style: comb, required: true}
-  - {key: baby.birth_time, label: "(8) BIRTH TIME (MILITARY 24 HR)", type: time, style: comb}
-  - {key: baby.current_weight_g, label: "(9) CURRENT WEIGHT - GRAM boxes", type: integer, range: [300, 6500], style: comb}
-  - {key: baby.current_weight_lb, label: "(9) CURRENT WEIGHT - LB boxes", type: integer, range: [0, 15], style: comb}
-  - {key: baby.current_weight_oz, label: "(9) CURRENT WEIGHT - OZ boxes", type: integer, range: [0, 16], style: comb}
-  - key: baby.birth_order
-    label: "(10) ORDER IF MULTIPLE BIRTH"
-    type: choice
-    options: [{value: a, label: A}, {value: b, label: B}, {value: c, label: C}, {value: other, label: OTHER}]
-  - key: baby.race
-    label: "(11) BABY'S RACE (MARK ALL THAT APPLY)"
-    type: multi_choice
-    options:
-      - {value: white, label: WHITE}
-      - {value: black, label: BLACK}
-      - {value: asian, label: ASIAN}
-      - {value: pacific_islander, label: PACIFIC ISLANDER}
-      - {value: native_american_alaskan, label: NATIVE AMERICAN / ALASKAN}
-      - {value: other, label: OTHER}
-  - key: baby.hispanic
-    label: "(12) IS BABY OF HISPANIC / LATINO ETHNICITY?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - key: baby.amish
-    label: "(13) IS BABY OF AMISH / MENNONITE ANCESTRY?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - key: baby.feeding
-    label: "(14) FEEDING TYPES WITHIN 3 HRS OF COLLECTION"
-    type: multi_choice
-    options:
-      - {value: breast, label: BREAST}
-      - {value: lactose_formula, label: LACTOSE FORMULA}
-      - {value: non_lactose_formula, label: NON-LACTOSE FORMULA}
-      - {value: npo, label: NPO}
-      - {value: tpn, label: TPN}
-      - {value: other, label: OTHER}
-  - key: baby.intensive_care
-    label: "(15) DOES THE BABY REQUIRE INTENSIVE OR SPECIAL MEDICAL CARE?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - key: baby.transfer_pending
-    label: "(16) IS A TRANSFER TO ANOTHER FACILITY PENDING?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - {key: baby.receiving_facility, label: "(17) RECEIVING FACILITY", type: text}
-  - key: baby.diagnoses
-    label: "(18) BABY HAS BEEN DIAGNOSED WITH"
-    type: multi_choice
-    options:
-      - {value: ambiguous_genitalia, label: AMBIGUOUS EXTERNAL GENITALIA}
-      - {value: meconium_ileus, label: MECONIUM ILEUS}
-      - {value: gastroschisis, label: GASTROSCHISIS}
-      - {value: in_utero_cftr_modulators, label: IN UTERO EXPOSURE TO CFTR MODULATORS}
-      - {value: bowel_atresia, label: BOWEL ATRESIA}
-      - {value: none, label: NONE OF THESE}
-  - key: baby.transfused
-    label: "(19) HAS BABY RECEIVED RED BLOOD CELL PRODUCTS IN THE PAST 30 DAYS, INCLUDING IN UTERO TRANSFUSIONS?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - {key: baby.last_transfusion_date, label: "(20) DATE OF LAST TRANSFUSION", type: date, style: comb}
-  - {key: baby.last_transfusion_time, label: "(21) TRANSFUSION TIME (MILITARY 24 HR)", type: time, style: comb}
-  - key: parent.mother_surrendering_custody
-    label: "(22) IS BIRTH MOTHER SURRENDERING CUSTODY OF BABY?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}, {value: unknown, label: UNKNOWN}]
-  - key: parent.relationship
-    label: "(23) INFORMATION PROVIDED IS FOR"
-    type: choice
-    options:
-      - {value: birth_mother, label: BIRTH MOTHER}
-      - {value: father, label: FATHER}
-      - {value: adoptive_parent, label: ADOPTIVE PARENT}
-      - {value: guardian, label: GUARDIAN}
-      - {value: other, label: OTHER}
-  - {key: parent.last_name, label: "(24) LAST NAME", type: name, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
-  - {key: parent.first_name, label: "(25) FIRST NAME", type: name, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
-  - {key: parent.address_street, label: "(26) ADDRESS", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
-  - {key: parent.city, label: "(27) CITY", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
-  - {key: parent.county, label: "(28) COUNTY", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
-  - {key: parent.state, label: "(29) STATE", type: state, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_state], style: comb}
-  - {key: parent.zip, label: "(30) ZIP", type: postcode, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_zip], style: comb}
-  - {key: parent.phone, label: "(31) PHONE", type: phone, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_phone], style: comb}
-  - {key: pcp.last_name, label: "(32) LAST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.first_name, label: "(33) FIRST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.provider_id, label: "(33) small numeric boxes at the right end of line 33", type: id, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.practice_name, label: "(34) MED PRACTICE NAME", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb, hint: "Line (34) ONLY—return null if line (34) has no handwriting; do NOT read the street address from line (35)."}
-  - {key: pcp.address_street, label: "(35) ADDRESS", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb, hint: "Line (35) street address."}
-  - {key: pcp.city, label: "(36) CITY", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
-  - {key: pcp.state, label: "(37) STATE", type: state, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_state], style: comb}
-  - {key: pcp.zip, label: "(38) ZIP", type: postcode, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_zip], style: comb}
-  - {key: pcp.phone, label: "(39) PHONE", type: phone, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_phone], style: comb}
-  - {key: pcp.fax, label: "(40) FAX", type: phone, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_phone], style: comb}
-  - key: birth.outside_hospital
-    label: "(41) WAS BABY BORN AT HOME OR OUTSIDE OF A HOSPITAL/CERTIFIED BIRTHING CENTER?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - {key: birth.facility_name, label: "(42) birth facility name", type: text, section: "BIRTH LOCATION", style: comb}
-  - {key: birth.attendant_last_name, label: "(43) attending LAST NAME", type: name, section: "BIRTH LOCATION", style: comb}
-  - {key: birth.attendant_first_name, label: "(44) attending FIRST NAME", type: name, section: "BIRTH LOCATION", style: comb}
-  - key: specimen.krabbe_refused
-    label: "(45) DID PARENT REFUSE KRABBE SCREENING?"
-    type: choice
-    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
-  - key: specimen.type
-    label: "(46) SPECIMEN TYPE"
-    type: choice
-    options: [{value: initial, label: INITIAL}, {value: repeat, label: REPEAT}, {value: unknown, label: UNKNOWN}]
-  - {key: specimen.submitting_facility, label: "(47) submitting FACILITY", type: text, section: "SPECIMEN COLLECTION", style: comb, hint: "Read ONLY the dark handwritten letters on line (47); ignore the faint red printed word 'FACILITY' in the remaining boxes."}
-  - key: specimen.source
-    label: "(48) SOURCE OF SPECIMEN"
-    type: choice
-    options: [{value: heel_stick, label: HEEL STICK}, {value: line_draw, label: LINE DRAW}, {value: unknown, label: UNKNOWN}]
-  - {key: specimen.collector_initials, label: "(49) COLLECTOR'S INITIALS", type: text}
-  - {key: specimen.collection_date, label: "(50) DATE COLLECTED", type: date, style: comb, required: true}
-  - {key: specimen.collection_time, label: "(51) TIME COLLECTED (MILITARY 24 HR)", type: time, style: comb}
+- key: form.serial_number
+  label: SN (printed, next to the left barcode)
+  type: id
+  style: printed
+  regex: ^\d{8}$
+  required: true
+  roi:
+  - 0.175
+  - 0.072
+  - 0.34
+  - 0.098
+- key: baby.last_name
+  label: (1) LAST NAME
+  type: name
+  section: BABY'S INFORMATION
+  style: comb
+  required: true
+  roi:
+  - 0.068
+  - 0.118
+  - 0.942
+  - 0.146
+- key: baby.first_name
+  label: (2) FIRST NAME
+  type: name
+  section: BABY'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.146
+  - 0.53
+  - 0.175
+- key: baby.alias
+  label: (3) ALIAS
+  type: name
+  section: BABY'S INFORMATION
+  style: comb
+  roi:
+  - 0.592
+  - 0.146
+  - 0.942
+  - 0.175
+- key: baby.medical_record_number
+  label: '(4) medical record # (boxes ending with #)'
+  type: id
+  section: BABY'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.175
+  - 0.53
+  - 0.204
+- key: baby.sex
+  label: (5) SEX
+  type: choice
+  options:
+  - value: female
+    label: FEMALE
+    roi:
+    - 0.638
+    - 0.171
+    - 0.658
+    - 0.187
+  - value: male
+    label: MALE
+    roi:
+    - 0.774
+    - 0.171
+    - 0.794
+    - 0.187
+  - value: ambiguous
+    label: AMBIGUOUS
+    roi:
+    - 0.638
+    - 0.188
+    - 0.658
+    - 0.204
+  - value: unknown
+    label: UNKNOWN
+    roi:
+    - 0.774
+    - 0.188
+    - 0.794
+    - 0.204
+  roi:
+  - 0.635
+  - 0.17
+  - 0.88
+  - 0.206
+- key: baby.gestational_age_weeks
+  label: (6) GEST (WK)
+  type: integer
+  range:
+  - 20
+  - 45
+  style: comb
+  hint: Digits may be overwritten; give the final number.
+  roi:
+  - 0.115
+  - 0.2
+  - 0.21
+  - 0.232
+- key: baby.birth_date
+  label: (7) BIRTH DATE
+  type: date
+  style: comb
+  required: true
+  roi:
+  - 0.316
+  - 0.202
+  - 0.528
+  - 0.232
+- key: baby.birth_time
+  label: (8) BIRTH TIME (MILITARY 24 HR)
+  type: time
+  style: comb
+  roi:
+  - 0.642
+  - 0.202
+  - 0.785
+  - 0.232
+- key: baby.current_weight_g
+  label: (9) CURRENT WEIGHT - GRAM boxes
+  type: integer
+  range:
+  - 300
+  - 6500
+  style: comb
+  roi:
+  - 0.155
+  - 0.23
+  - 0.305
+  - 0.258
+- key: baby.current_weight_lb
+  label: (9) CURRENT WEIGHT - LB boxes
+  type: integer
+  range:
+  - 0
+  - 15
+  style: comb
+  roi:
+  - 0.345
+  - 0.23
+  - 0.422
+  - 0.258
+- key: baby.current_weight_oz
+  label: (9) CURRENT WEIGHT - OZ boxes
+  type: integer
+  range:
+  - 0
+  - 16
+  style: comb
+  roi:
+  - 0.444
+  - 0.23
+  - 0.518
+  - 0.258
+- key: baby.birth_order
+  label: (10) ORDER IF MULTIPLE BIRTH
+  type: choice
+  options:
+  - value: a
+    label: A
+    roi:
+    - 0.592
+    - 0.241
+    - 0.612
+    - 0.257
+  - value: b
+    label: B
+    roi:
+    - 0.652
+    - 0.241
+    - 0.672
+    - 0.257
+  - value: c
+    label: C
+    roi:
+    - 0.708
+    - 0.241
+    - 0.728
+    - 0.257
+  - value: other
+    label: OTHER
+  roi:
+  - 0.59
+  - 0.24
+  - 0.83
+  - 0.258
+- key: baby.race
+  label: (11) BABY'S RACE (MARK ALL THAT APPLY)
+  type: multi_choice
+  options:
+  - value: white
+    label: WHITE
+    roi:
+    - 0.082
+    - 0.268
+    - 0.102
+    - 0.283
+  - value: black
+    label: BLACK
+    roi:
+    - 0.178
+    - 0.268
+    - 0.198
+    - 0.283
+  - value: asian
+    label: ASIAN
+    roi:
+    - 0.272
+    - 0.268
+    - 0.292
+    - 0.283
+  - value: pacific_islander
+    label: PACIFIC ISLANDER
+    roi:
+    - 0.368
+    - 0.268
+    - 0.388
+    - 0.283
+  - value: native_american_alaskan
+    label: NATIVE AMERICAN / ALASKAN
+    roi:
+    - 0.082
+    - 0.283
+    - 0.102
+    - 0.298
+  - value: other
+    label: OTHER
+    roi:
+    - 0.368
+    - 0.283
+    - 0.388
+    - 0.298
+  roi:
+  - 0.08
+  - 0.266
+  - 0.535
+  - 0.299
+- key: baby.hispanic
+  label: (12) IS BABY OF HISPANIC / LATINO ETHNICITY?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.407
+    - 0.295
+    - 0.427
+    - 0.31
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.477
+    - 0.295
+    - 0.497
+    - 0.31
+  roi:
+  - 0.405
+  - 0.294
+  - 0.535
+  - 0.311
+- key: baby.amish
+  label: (13) IS BABY OF AMISH / MENNONITE ANCESTRY?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.417
+    - 0.309
+    - 0.437
+    - 0.324
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.487
+    - 0.309
+    - 0.507
+    - 0.324
+  roi:
+  - 0.415
+  - 0.308
+  - 0.535
+  - 0.325
+- key: baby.feeding
+  label: (14) FEEDING TYPES WITHIN 3 HRS OF COLLECTION
+  type: multi_choice
+  options:
+  - value: breast
+    label: BREAST
+    roi:
+    - 0.59
+    - 0.275
+    - 0.61
+    - 0.29
+  - value: lactose_formula
+    label: LACTOSE FORMULA
+    roi:
+    - 0.59
+    - 0.29
+    - 0.61
+    - 0.305
+  - value: non_lactose_formula
+    label: NON-LACTOSE FORMULA
+    roi:
+    - 0.59
+    - 0.305
+    - 0.61
+    - 0.32
+  - value: npo
+    label: NPO
+    roi:
+    - 0.82
+    - 0.275
+    - 0.84
+    - 0.29
+  - value: tpn
+    label: TPN
+    roi:
+    - 0.82
+    - 0.29
+    - 0.84
+    - 0.305
+  - value: other
+    label: OTHER
+    roi:
+    - 0.82
+    - 0.305
+    - 0.84
+    - 0.32
+  roi:
+  - 0.585
+  - 0.273
+  - 0.915
+  - 0.321
+- key: baby.intensive_care
+  label: (15) DOES THE BABY REQUIRE INTENSIVE OR SPECIAL MEDICAL CARE?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.582
+    - 0.321
+    - 0.602
+    - 0.336
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.652
+    - 0.321
+    - 0.672
+    - 0.336
+  roi:
+  - 0.58
+  - 0.32
+  - 0.705
+  - 0.337
+- key: baby.transfer_pending
+  label: (16) IS A TRANSFER TO ANOTHER FACILITY PENDING?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.452
+    - 0.335
+    - 0.472
+    - 0.35
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.522
+    - 0.335
+    - 0.542
+    - 0.35
+  roi:
+  - 0.45
+  - 0.334
+  - 0.575
+  - 0.351
+- key: baby.receiving_facility
+  label: (17) RECEIVING FACILITY
+  type: text
+  roi:
+  - 0.77
+  - 0.332
+  - 0.955
+  - 0.351
+- key: baby.diagnoses
+  label: (18) BABY HAS BEEN DIAGNOSED WITH
+  type: multi_choice
+  options:
+  - value: ambiguous_genitalia
+    label: AMBIGUOUS EXTERNAL GENITALIA
+    roi:
+    - 0.348
+    - 0.348
+    - 0.368
+    - 0.363
+  - value: meconium_ileus
+    label: MECONIUM ILEUS
+    roi:
+    - 0.634
+    - 0.348
+    - 0.654
+    - 0.363
+  - value: gastroschisis
+    label: GASTROSCHISIS
+    roi:
+    - 0.802
+    - 0.348
+    - 0.822
+    - 0.363
+  - value: in_utero_cftr_modulators
+    label: IN UTERO EXPOSURE TO CFTR MODULATORS
+    roi:
+    - 0.25
+    - 0.362
+    - 0.27
+    - 0.377
+  - value: bowel_atresia
+    label: BOWEL ATRESIA
+    roi:
+    - 0.634
+    - 0.362
+    - 0.654
+    - 0.377
+  - value: none
+    label: NONE OF THESE
+    roi:
+    - 0.802
+    - 0.362
+    - 0.822
+    - 0.377
+  roi:
+  - 0.245
+  - 0.347
+  - 0.95
+  - 0.378
+- key: baby.transfused
+  label: (19) HAS BABY RECEIVED RED BLOOD CELL PRODUCTS IN THE PAST 30 DAYS, INCLUDING
+    IN UTERO TRANSFUSIONS?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.289
+    - 0.382
+    - 0.311
+    - 0.398
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.359
+    - 0.382
+    - 0.38
+    - 0.398
+  roi:
+  - 0.288
+  - 0.381
+  - 0.415
+  - 0.399
+- key: baby.last_transfusion_date
+  label: (20) DATE OF LAST TRANSFUSION
+  type: date
+  style: comb
+  roi:
+  - 0.298
+  - 0.396
+  - 0.51
+  - 0.422
+- key: baby.last_transfusion_time
+  label: (21) TRANSFUSION TIME (MILITARY 24 HR)
+  type: time
+  style: comb
+  roi:
+  - 0.712
+  - 0.396
+  - 0.854
+  - 0.422
+- key: parent.mother_surrendering_custody
+  label: (22) IS BIRTH MOTHER SURRENDERING CUSTODY OF BABY?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.495
+    - 0.443
+    - 0.515
+    - 0.459
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.565
+    - 0.443
+    - 0.585
+    - 0.459
+  - value: unknown
+    label: UNKNOWN
+    roi:
+    - 0.636
+    - 0.443
+    - 0.656
+    - 0.459
+  roi:
+  - 0.492
+  - 0.442
+  - 0.742
+  - 0.46
+- key: parent.relationship
+  label: (23) INFORMATION PROVIDED IS FOR
+  type: choice
+  options:
+  - value: birth_mother
+    label: BIRTH MOTHER
+    roi:
+    - 0.324
+    - 0.459
+    - 0.344
+    - 0.475
+  - value: father
+    label: FATHER
+    roi:
+    - 0.474
+    - 0.459
+    - 0.494
+    - 0.475
+  - value: adoptive_parent
+    label: ADOPTIVE PARENT
+    roi:
+    - 0.57
+    - 0.459
+    - 0.59
+    - 0.475
+  - value: guardian
+    label: GUARDIAN
+    roi:
+    - 0.748
+    - 0.459
+    - 0.768
+    - 0.475
+  - value: other
+    label: OTHER
+    roi:
+    - 0.866
+    - 0.459
+    - 0.886
+    - 0.475
+  roi:
+  - 0.32
+  - 0.458
+  - 0.945
+  - 0.476
+- key: parent.last_name
+  label: (24) LAST NAME
+  type: name
+  section: PARENT/GUARDIAN'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.474
+  - 0.942
+  - 0.5
+- key: parent.first_name
+  label: (25) FIRST NAME
+  type: name
+  section: PARENT/GUARDIAN'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.499
+  - 0.942
+  - 0.525
+- key: parent.address_street
+  label: (26) ADDRESS
+  type: text
+  section: PARENT/GUARDIAN'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.524
+  - 0.942
+  - 0.55
+- key: parent.city
+  label: (27) CITY
+  type: text
+  section: PARENT/GUARDIAN'S INFORMATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.549
+  - 0.702
+  - 0.574
+- key: parent.county
+  label: (28) COUNTY
+  type: text
+  section: PARENT/GUARDIAN'S INFORMATION
+  style: comb
+  roi:
+  - 0.766
+  - 0.549
+  - 0.942
+  - 0.574
+- key: parent.state
+  label: (29) STATE
+  type: state
+  section: PARENT/GUARDIAN'S INFORMATION
+  validators:
+  - us_state
+  style: comb
+  roi:
+  - 0.068
+  - 0.573
+  - 0.142
+  - 0.599
+- key: parent.zip
+  label: (30) ZIP
+  type: postcode
+  section: PARENT/GUARDIAN'S INFORMATION
+  validators:
+  - us_zip
+  style: comb
+  roi:
+  - 0.202
+  - 0.573
+  - 0.375
+  - 0.599
+- key: parent.phone
+  label: (31) PHONE
+  type: phone
+  section: PARENT/GUARDIAN'S INFORMATION
+  validators:
+  - us_phone
+  style: comb
+  roi:
+  - 0.436
+  - 0.573
+  - 0.778
+  - 0.599
+- key: pcp.last_name
+  label: (32) LAST NAME
+  type: name
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  roi:
+  - 0.068
+  - 0.614
+  - 0.942
+  - 0.64
+- key: pcp.first_name
+  label: (33) FIRST NAME
+  type: name
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  roi:
+  - 0.068
+  - 0.639
+  - 0.702
+  - 0.665
+- key: pcp.provider_id
+  label: (33) small numeric boxes at the right end of line 33
+  type: id
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  roi:
+  - 0.73
+  - 0.639
+  - 0.942
+  - 0.665
+- key: pcp.practice_name
+  label: (34) MED PRACTICE NAME
+  type: text
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  hint: Line (34) ONLY—return null if line (34) has no handwriting; do NOT read the
+    street address from line (35).
+  roi:
+  - 0.068
+  - 0.664
+  - 0.942
+  - 0.69
+- key: pcp.address_street
+  label: (35) ADDRESS
+  type: text
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  hint: Line (35) street address.
+  roi:
+  - 0.068
+  - 0.689
+  - 0.942
+  - 0.715
+- key: pcp.city
+  label: (36) CITY
+  type: text
+  section: PRIMARY MEDICAL CARE PROVIDER
+  style: comb
+  roi:
+  - 0.068
+  - 0.714
+  - 0.562
+  - 0.74
+- key: pcp.state
+  label: (37) STATE
+  type: state
+  section: PRIMARY MEDICAL CARE PROVIDER
+  validators:
+  - us_state
+  style: comb
+  roi:
+  - 0.638
+  - 0.714
+  - 0.715
+  - 0.74
+- key: pcp.zip
+  label: (38) ZIP
+  type: postcode
+  section: PRIMARY MEDICAL CARE PROVIDER
+  validators:
+  - us_zip
+  style: comb
+  roi:
+  - 0.77
+  - 0.714
+  - 0.942
+  - 0.74
+- key: pcp.phone
+  label: (39) PHONE
+  type: phone
+  section: PRIMARY MEDICAL CARE PROVIDER
+  validators:
+  - us_phone
+  style: comb
+  roi:
+  - 0.068
+  - 0.739
+  - 0.412
+  - 0.766
+- key: pcp.fax
+  label: (40) FAX
+  type: phone
+  section: PRIMARY MEDICAL CARE PROVIDER
+  validators:
+  - us_phone
+  style: comb
+  roi:
+  - 0.504
+  - 0.739
+  - 0.848
+  - 0.766
+- key: birth.outside_hospital
+  label: (41) WAS BABY BORN AT HOME OR OUTSIDE OF A HOSPITAL/CERTIFIED BIRTHING CENTER?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.722
+    - 0.783
+    - 0.742
+    - 0.799
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.792
+    - 0.783
+    - 0.812
+    - 0.799
+  roi:
+  - 0.72
+  - 0.782
+  - 0.84
+  - 0.8
+- key: birth.facility_name
+  label: (42) birth facility name
+  type: text
+  section: BIRTH LOCATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.8
+  - 0.942
+  - 0.826
+- key: birth.attendant_last_name
+  label: (43) attending LAST NAME
+  type: name
+  section: BIRTH LOCATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.826
+  - 0.942
+  - 0.852
+- key: birth.attendant_first_name
+  label: (44) attending FIRST NAME
+  type: name
+  section: BIRTH LOCATION
+  style: comb
+  roi:
+  - 0.068
+  - 0.851
+  - 0.942
+  - 0.877
+- key: specimen.krabbe_refused
+  label: (45) DID PARENT REFUSE KRABBE SCREENING?
+  type: choice
+  options:
+  - value: 'yes'
+    label: 'YES'
+    roi:
+    - 0.402
+    - 0.892
+    - 0.422
+    - 0.908
+  - value: 'no'
+    label: 'NO'
+    roi:
+    - 0.472
+    - 0.892
+    - 0.492
+    - 0.908
+  roi:
+  - 0.4
+  - 0.891
+  - 0.53
+  - 0.909
+- key: specimen.type
+  label: (46) SPECIMEN TYPE
+  type: choice
+  options:
+  - value: initial
+    label: INITIAL
+    roi:
+    - 0.208
+    - 0.908
+    - 0.228
+    - 0.924
+  - value: repeat
+    label: REPEAT
+    roi:
+    - 0.304
+    - 0.908
+    - 0.324
+    - 0.924
+  - value: unknown
+    label: UNKNOWN
+    roi:
+    - 0.412
+    - 0.908
+    - 0.432
+    - 0.924
+  roi:
+  - 0.205
+  - 0.907
+  - 0.52
+  - 0.925
+- key: specimen.submitting_facility
+  label: (47) submitting FACILITY
+  type: text
+  section: SPECIMEN COLLECTION
+  style: comb
+  hint: Read ONLY the dark handwritten letters on line (47); ignore the faint red
+    printed word 'FACILITY' in the remaining boxes.
+  roi:
+  - 0.068
+  - 0.924
+  - 0.942
+  - 0.951
+- key: specimen.source
+  label: (48) SOURCE OF SPECIMEN
+  type: choice
+  options:
+  - value: heel_stick
+    label: HEEL STICK
+    roi:
+    - 0.262
+    - 0.95
+    - 0.282
+    - 0.966
+  - value: line_draw
+    label: LINE DRAW
+    roi:
+    - 0.386
+    - 0.95
+    - 0.406
+    - 0.966
+  - value: unknown
+    label: UNKNOWN
+    roi:
+    - 0.508
+    - 0.95
+    - 0.528
+    - 0.966
+  roi:
+  - 0.26
+  - 0.949
+  - 0.615
+  - 0.967
+- key: specimen.collector_initials
+  label: (49) COLLECTOR'S INITIALS
+  type: text
+  roi:
+  - 0.84
+  - 0.944
+  - 0.945
+  - 0.968
+- key: specimen.collection_date
+  label: (50) DATE COLLECTED
+  type: date
+  style: comb
+  required: true
+  roi:
+  - 0.168
+  - 0.966
+  - 0.382
+  - 0.994
+- key: specimen.collection_time
+  label: (51) TIME COLLECTED (MILITARY 24 HR)
+  type: time
+  style: comb
+  roi:
+  - 0.556
+  - 0.966
+  - 0.702
+  - 0.994
 rules:
-  - specimen.collection_date >= baby.birth_date
+- specimen.collection_date >= baby.birth_date

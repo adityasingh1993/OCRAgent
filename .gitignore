@@ -13,6 +13,7 @@ assets/            # template reference images (scans of real forms)
 *.pdf
 *.heic
 !docs/**/*.png
+!models/*.onnx
 
 # --- Python -----------------------------------------------------------------
 __pycache__/

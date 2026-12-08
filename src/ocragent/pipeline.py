@@ -83,17 +83,24 @@ class Pipeline:
                 cands[k].append(c)
         timings["page_read"] = time.time() - tic
 
-        # 2) classical mark reading where option ROIs are known
+        # 2) ONNX CNN / CV mark reading & empty-ink detection where ROIs are known
         if registered:
             for f in fields:
                 if f.type in CHOICES:
-                    mr = read_marks(work, f, t.dropout_colors)
+                    mr = read_marks(work, f, t.dropout_colors, mark_semantics=t.mark_semantics)
                     if mr:
                         val: Any = mr.selected if f.type == FieldType.multi_choice else (mr.selected[0] if mr.selected else None)
                         if f.type == FieldType.checkbox:
                             val = mr.selected == ["true"]
-                        cands[f.key].append(Candidate("marks:cv", "marks", val, weight=0.8 if mr.confident else 0.3,
-                                                      meta={"scores": mr.scores}))
+                        w = (1.15 if mr.confident else 0.55) if mr.method == "cnn" else (0.8 if mr.confident else 0.3)
+                        cands[f.key].append(Candidate(f"marks:{mr.method}", "marks", val, weight=w,
+                                                      meta={"scores": mr.scores, "probs": mr.class_probs}))
+                elif f.roi and f.style != "printed":
+                    chk_crop = field_crop(work, f.roi, 0.0)
+                    if t.dropout_colors and not pg.bilevel:
+                        chk_crop = apply_dropout(chk_crop, t.dropout_colors)
+                    if ink_ratio(chk_crop) < 0.002:
+                        cands[f.key].append(Candidate("ink:cv", "ink", None, weight=0.85))
 
         results = {f.key: reconcile(f, cands[f.key], t, s) for f in fields}
 
@@ -117,9 +124,6 @@ class Pipeline:
                 crop = field_crop(work, box, crop_pad)
                 use_dropout = bool(t.dropout_colors and not pg.bilevel and f.type not in CHOICES and f.style != "printed")
                 read_img = apply_dropout(crop, t.dropout_colors) if use_dropout else crop
-                if registered and f.roi and f.type not in CHOICES:
-                    if ink_ratio(apply_dropout(field_crop(work, box, 0.0), t.dropout_colors)) < 0.002:
-                        cands[f.key].append(Candidate("ink:cv", "ink", None, weight=0.8))
                 cands[f.key] += read_crop(m.primary, read_img, t, f, "crop", s.reading.crop_votes,
                                           s.reading.sample_temperature, s.reading.max_tokens_crop, weight=crop_w)
                 if m.ocr and f.type not in CHOICES:

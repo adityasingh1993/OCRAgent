@@ -40,6 +40,7 @@ class DecisionSettings(BaseModel):
     verified_min_share: float = 0.75
     verified_min_families: int = 2
     strict_checksums: bool = True
+    category_min_confidence: dict[str, float] = Field(default_factory=dict)  # optional calibrated thresholds
 
 
 class AdjudicatorSettings(BaseModel):

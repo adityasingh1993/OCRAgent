@@ -5,85 +5,471 @@ country: BR
 locale: pt-BR
 date_format: DD/MM/YY
 phone_country: BR
-description: Newborn screening collection card of Hospital Materno Infantil Presidente Vargas, Porto Alegre (RS).
-  Mix of comb boxes and free cursive lines.
+description: Newborn screening collection card of Hospital Materno Infantil Presidente
+  Vargas, Porto Alegre (RS). Mix of comb boxes and free cursive lines.
 layout_notes:
-  - "Options (SEXO, GÊMEOS, PREMATURO, RAÇA/COR, ALIMENTAÇÃO, TRANSFUSÃO, CORTICÓIDE, ÍLEO MECONIAL) are selected by circling the box, drawing an X over the box, OR striking through the printed option word. For S/N pairs, [S] (yes) is the LEFT box and [N] (no) is the RIGHT box—check carefully which of the two boxes has the circle or X."
-  - "For SEXO, the boxes from left to right are [F] (female), [M] (male), [INDEFINIDO]."
-  - "RN = recém-nascido (newborn) full name; MÃE = mother's full name. Names are written one letter per box, sometimes without spaces."
-  - "Dates are DD/MM/YY or DD/MM/YYYY."
-  - "TEL has two phone numbers separated by the printed letter 'E'. The area code may be printed '(51)' at the start."
-  - "CPF is 9 boxes, a dash, then 2 check-digit boxes."
-  - "The pink/salmon shaded areas are part of the form design."
-mark_semantics: [circle, x, strikethrough, fill]
+- Options (SEXO, GÊMEOS, PREMATURO, RAÇA/COR, ALIMENTAÇÃO, TRANSFUSÃO, CORTICÓIDE,
+  ÍLEO MECONIAL) are selected by circling the box, drawing an X over the box, OR striking
+  through the printed option word. For S/N pairs, [S] (yes) is the LEFT box and [N]
+  (no) is the RIGHT box—check carefully which of the two boxes has the circle or X.
+- For SEXO, the boxes from left to right are [F] (female), [M] (male), [INDEFINIDO].
+- RN = recém-nascido (newborn) full name; MÃE = mother's full name. Names are written
+  one letter per box, sometimes without spaces.
+- Dates are DD/MM/YY or DD/MM/YYYY.
+- TEL has two phone numbers separated by the printed letter 'E'. The area code may
+  be printed '(51)' at the start.
+- CPF is 9 boxes, a dash, then 2 check-digit boxes.
+- The pink/salmon shaded areas are part of the form design.
+mark_semantics:
+- circle
+- x
+- strikethrough
+- fill
 identify:
-  anchors: ["TRIAGEM NEONATAL", "CARTÃO DE COLETA", "HMIPV", "HOSPITAL MATERNO INFANTIL PRESIDENTE VARGAS"]
-reference_image: null
+  anchors:
+  - TRIAGEM NEONATAL
+  - CARTÃO DE COLETA
+  - HMIPV
+  - HOSPITAL MATERNO INFANTIL PRESIDENTE VARGAS
+reference_image: br_hmipv_v1_ref.png
 dropout_colors:
-  - {name: salmon_shading, h: [170, 14], s_min: 35, v_min: 170}
+- name: salmon_shading
+  h:
+  - 170
+  - 14
+  s_min: 35
+  v_min: 170
 fields:
-  - {key: form.barcode_number, label: "Number printed under the barcode at bottom right", type: id, style: printed, regex: "^\\d{7}$"}
-  - {key: specimen.collection_site_code, label: "CÓDIGO DO POSTO", type: id, style: comb, hint: "Format like 1490-HC or 1440-01; keep the dash."}
-  - {key: specimen.collection_site_name, label: "NOME DO POSTO", type: text}
-  - {key: baby.birth_weight_g, label: "PESO NASC. (GRAMAS)", type: integer, range: [300, 6500], style: comb}
-  - {key: baby.full_name, label: "RN", type: name, style: comb, hint: "Insert spaces between words if they are evident."}
-  - {key: mother.full_name, label: "MÃE", type: name, style: comb}
-  - {key: specimen.collection_date, label: "DATA DE COLETA", type: date, required: true}
-  - {key: baby.birth_date, label: "DATA DE NASCIMENTO", type: date, required: true}
-  - key: baby.sex
-    label: "SEXO"
-    type: choice
-    options: [{value: female, label: F}, {value: male, label: M}, {value: undetermined, label: INDEFINIDO}]
-  - {key: baby.cns, label: "CARTÃO SUS", type: id, style: comb, validators: [cns], hint: "15 digits."}
-  - {key: guardian.cpf, label: "CPF", type: id, style: comb, validators: [cpf], hint: "Return the 11 digits; ignore the dash."}
-  - {key: mother.phone, label: "TEL. (first number, before 'E')", type: phone, validators: [br_phone]}
-  - {key: mother.phone_2, label: "TEL. (second number, after 'E')", type: phone, validators: [br_phone]}
-  - key: baby.twins
-    label: "GÊMEOS"
-    type: multi_choice
-    hint: "S = yes, N = no; I / II / III = which twin. Return every marked option."
-    options:
-      - {value: "yes", label: S}
-      - {value: twin_1, label: I}
-      - {value: twin_2, label: II}
-      - {value: twin_3, label: III}
-      - {value: "no", label: N}
-  - key: baby.premature
-    label: "PREMATURO"
-    type: choice
-    options: [{value: "yes", label: S}, {value: "no", label: N}]
-  - {key: baby.premature_weeks, label: "SEMANAS", type: integer, range: [20, 45]}
-  - key: baby.race
-    label: "RAÇA/COR"
-    type: choice
-    options:
-      - {value: white, label: BRANCA}
-      - {value: brown, label: PARDA}
-      - {value: black, label: PRETA}
-      - {value: yellow, label: AMARELA}
-      - {value: indigenous, label: INDÍGENA}
-  - key: baby.feeding
-    label: "ALIMENTAÇÃO"
-    type: multi_choice
-    options: [{value: breast_milk, label: LEITE MATERNO}, {value: other, label: OUTROS}]
-  - key: baby.transfused
-    label: "TRANSFUSÃO"
-    type: choice
-    options: [{value: "yes", label: S}, {value: "no", label: N}]
-  - {key: baby.last_transfusion_date, label: "DATA (transfusão)", type: date, style: comb}
-  - key: mother.corticoid_last_15d
-    label: "A MÃE USOU CORTICÓIDE NA ÚLTIMA QUINZENA DE GESTAÇÃO?"
-    type: choice
-    options: [{value: "yes", label: S}, {value: "no", label: N}]
-  - {key: mother.corticoid_name, label: "QUAL (corticoid name)", type: text, hint: "Handwritten medication name right after 'QUAL:' on the corticoid line (ABOVE the ENDEREÇO line). Return null if blank; NEVER read the street address from ENDEREÇO below."}
-  - key: baby.meconium_ileus
-    label: "ÍLEO MECONIAL"
-    type: choice
-    options: [{value: "yes", label: S}, {value: "no", label: N}]
-  - {key: mother.address_street, label: "ENDEREÇO", type: text}
-  - {key: mother.neighborhood, label: "BAIRRO", type: text}
-  - {key: mother.city, label: "CIDADE", type: text}
-  - {key: mother.state, label: "ESTADO", type: state, validators: [br_uf]}
-  - {key: mother.zip, label: "CEP", type: postcode, style: comb, validators: [br_cep]}
+- key: form.barcode_number
+  label: Number printed under the barcode at bottom right
+  type: id
+  style: printed
+  regex: ^\d{7}$
+  roi:
+  - 0.76
+  - 0.898
+  - 0.92
+  - 0.95
+- key: specimen.collection_site_code
+  label: CÓDIGO DO POSTO
+  type: id
+  style: comb
+  hint: Format like 1490-HC or 1440-01; keep the dash.
+  roi:
+  - 0.155
+  - 0.152
+  - 0.352
+  - 0.218
+- key: specimen.collection_site_name
+  label: NOME DO POSTO
+  type: text
+  roi:
+  - 0.22
+  - 0.225
+  - 0.685
+  - 0.288
+- key: baby.birth_weight_g
+  label: PESO NASC. (GRAMAS)
+  type: integer
+  range:
+  - 300
+  - 6500
+  style: comb
+  roi:
+  - 0.78
+  - 0.232
+  - 0.898
+  - 0.292
+- key: baby.full_name
+  label: RN
+  type: name
+  style: comb
+  hint: Insert spaces between words if they are evident.
+  roi:
+  - 0.116
+  - 0.302
+  - 0.962
+  - 0.354
+- key: mother.full_name
+  label: MÃE
+  type: name
+  style: comb
+  roi:
+  - 0.116
+  - 0.354
+  - 0.962
+  - 0.405
+- key: specimen.collection_date
+  label: DATA DE COLETA
+  type: date
+  required: true
+  roi:
+  - 0.198
+  - 0.405
+  - 0.355
+  - 0.456
+- key: baby.birth_date
+  label: DATA DE NASCIMENTO
+  type: date
+  required: true
+  roi:
+  - 0.525
+  - 0.405
+  - 0.715
+  - 0.456
+- key: baby.sex
+  label: SEXO
+  type: choice
+  options:
+  - value: female
+    label: F
+    roi:
+    - 0.788
+    - 0.412
+    - 0.816
+    - 0.454
+  - value: male
+    label: M
+    roi:
+    - 0.822
+    - 0.412
+    - 0.852
+    - 0.454
+  - value: undetermined
+    label: INDEFINIDO
+    roi:
+    - 0.858
+    - 0.412
+    - 0.96
+    - 0.454
+  roi:
+  - 0.785
+  - 0.41
+  - 0.962
+  - 0.456
+- key: baby.cns
+  label: CARTÃO SUS
+  type: id
+  style: comb
+  validators:
+  - cns
+  hint: 15 digits.
+  roi:
+  - 0.18
+  - 0.458
+  - 0.598
+  - 0.51
+- key: guardian.cpf
+  label: CPF
+  type: id
+  style: comb
+  validators:
+  - cpf
+  hint: Return the 11 digits; ignore the dash.
+  roi:
+  - 0.66
+  - 0.458
+  - 0.962
+  - 0.51
+- key: mother.phone
+  label: TEL. (first number, before 'E')
+  type: phone
+  validators:
+  - br_phone
+  roi:
+  - 0.112
+  - 0.512
+  - 0.312
+  - 0.568
+- key: mother.phone_2
+  label: TEL. (second number, after 'E')
+  type: phone
+  validators:
+  - br_phone
+  roi:
+  - 0.32
+  - 0.512
+  - 0.472
+  - 0.568
+- key: baby.twins
+  label: GÊMEOS
+  type: multi_choice
+  hint: S = yes, N = no; I / II / III = which twin. Return every marked option.
+  options:
+  - value: 'yes'
+    label: S
+    roi:
+    - 0.534
+    - 0.522
+    - 0.562
+    - 0.57
+  - value: twin_1
+    label: I
+    roi:
+    - 0.566
+    - 0.526
+    - 0.588
+    - 0.568
+  - value: twin_2
+    label: II
+    roi:
+    - 0.59
+    - 0.526
+    - 0.612
+    - 0.568
+  - value: twin_3
+    label: III
+    roi:
+    - 0.615
+    - 0.526
+    - 0.638
+    - 0.568
+  - value: 'no'
+    label: N
+    roi:
+    - 0.642
+    - 0.522
+    - 0.67
+    - 0.57
+  roi:
+  - 0.53
+  - 0.52
+  - 0.672
+  - 0.572
+- key: baby.premature
+  label: PREMATURO
+  type: choice
+  options:
+  - value: 'yes'
+    label: S
+    roi:
+    - 0.783
+    - 0.526
+    - 0.806
+    - 0.566
+  - value: 'no'
+    label: N
+    roi:
+    - 0.81
+    - 0.526
+    - 0.835
+    - 0.566
+  roi:
+  - 0.782
+  - 0.522
+  - 0.836
+  - 0.568
+- key: baby.premature_weeks
+  label: SEMANAS
+  type: integer
+  range:
+  - 20
+  - 45
+  roi:
+  - 0.905
+  - 0.52
+  - 0.955
+  - 0.568
+- key: baby.race
+  label: RAÇA/COR
+  type: choice
+  options:
+  - value: white
+    label: BRANCA
+    roi:
+    - 0.158
+    - 0.578
+    - 0.213
+    - 0.618
+  - value: brown
+    label: PARDA
+    roi:
+    - 0.216
+    - 0.578
+    - 0.27
+    - 0.618
+  - value: black
+    label: PRETA
+    roi:
+    - 0.273
+    - 0.578
+    - 0.335
+    - 0.618
+  - value: yellow
+    label: AMARELA
+    roi:
+    - 0.338
+    - 0.578
+    - 0.405
+    - 0.618
+  - value: indigenous
+    label: INDÍGENA
+    roi:
+    - 0.408
+    - 0.578
+    - 0.48
+    - 0.618
+  roi:
+  - 0.155
+  - 0.575
+  - 0.482
+  - 0.622
+- key: baby.feeding
+  label: ALIMENTAÇÃO
+  type: multi_choice
+  options:
+  - value: breast_milk
+    label: LEITE MATERNO
+    roi:
+    - 0.59
+    - 0.578
+    - 0.686
+    - 0.618
+  - value: other
+    label: OUTROS
+    roi:
+    - 0.69
+    - 0.578
+    - 0.75
+    - 0.618
+  roi:
+  - 0.588
+  - 0.575
+  - 0.752
+  - 0.622
+- key: baby.transfused
+  label: TRANSFUSÃO
+  type: choice
+  options:
+  - value: 'yes'
+    label: S
+    roi:
+    - 0.181
+    - 0.636
+    - 0.204
+    - 0.674
+  - value: 'no'
+    label: N
+    roi:
+    - 0.207
+    - 0.636
+    - 0.231
+    - 0.674
+  roi:
+  - 0.18
+  - 0.632
+  - 0.232
+  - 0.678
+- key: baby.last_transfusion_date
+  label: DATA (transfusão)
+  type: date
+  style: comb
+  roi:
+  - 0.318
+  - 0.632
+  - 0.454
+  - 0.678
+- key: mother.corticoid_last_15d
+  label: A MÃE USOU CORTICÓIDE NA ÚLTIMA QUINZENA DE GESTAÇÃO?
+  type: choice
+  options:
+  - value: 'yes'
+    label: S
+    roi:
+    - 0.09
+    - 0.71
+    - 0.115
+    - 0.752
+  - value: 'no'
+    label: N
+    roi:
+    - 0.118
+    - 0.71
+    - 0.144
+    - 0.752
+  roi:
+  - 0.088
+  - 0.706
+  - 0.145
+  - 0.755
+- key: mother.corticoid_name
+  label: QUAL (corticoid name)
+  type: text
+  hint: Handwritten medication name right after 'QUAL:' on the corticoid line (ABOVE
+    the ENDEREÇO line). Return null if blank; NEVER read the street address from ENDEREÇO
+    below.
+  roi:
+  - 0.218
+  - 0.708
+  - 0.555
+  - 0.754
+- key: baby.meconium_ileus
+  label: ÍLEO MECONIAL
+  type: choice
+  options:
+  - value: 'yes'
+    label: S
+    roi:
+    - 0.678
+    - 0.71
+    - 0.704
+    - 0.75
+  - value: 'no'
+    label: N
+    roi:
+    - 0.708
+    - 0.71
+    - 0.734
+    - 0.75
+  roi:
+  - 0.676
+  - 0.706
+  - 0.735
+  - 0.752
+- key: mother.address_street
+  label: ENDEREÇO
+  type: text
+  roi:
+  - 0.165
+  - 0.746
+  - 0.85
+  - 0.795
+- key: mother.neighborhood
+  label: BAIRRO
+  type: text
+  roi:
+  - 0.145
+  - 0.802
+  - 0.352
+  - 0.855
+- key: mother.city
+  label: CIDADE
+  type: text
+  roi:
+  - 0.415
+  - 0.802
+  - 0.66
+  - 0.858
+- key: mother.state
+  label: ESTADO
+  type: state
+  validators:
+  - br_uf
+  roi:
+  - 0.135
+  - 0.858
+  - 0.202
+  - 0.905
+- key: mother.zip
+  label: CEP
+  type: postcode
+  style: comb
+  validators:
+  - br_cep
+  roi:
+  - 0.236
+  - 0.868
+  - 0.462
+  - 0.924
 rules:
-  - specimen.collection_date >= baby.birth_date
+- specimen.collection_date >= baby.birth_date

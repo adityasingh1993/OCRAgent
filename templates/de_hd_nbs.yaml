@@ -5,63 +5,431 @@ country: DE
 locale: de-DE
 date_format: DD.MM.YY
 phone_country: DE
-description: Heidelberg newborn screening filter-paper card. Pink frames with a printed label at the top and pink
-  comb boxes underneath for the handwritten value.
+description: Heidelberg newborn screening filter-paper card. Pink frames with a printed
+  label at the top and pink comb boxes underneath for the handwritten value.
 layout_notes:
-  - "Each pink frame has its printed label at the top-left; the handwritten value is in the pink comb boxes below it, one character per box."
-  - "There are two name blocks: 'Neugeborenes' (newborn, left) and 'Mutter' (mother, right), each with Nachname and Vorname."
-  - "Dates are DD.MM.YY (the dots are printed). Times are HH:MM (the colon is printed) followed by 'Uhr'."
-  - "Checkboxes are marked with an X."
-  - "The card number (e.g. HD 24010953) is printed at the top and vertically on the left."
-mark_semantics: [x, tick, fill]
+- Each pink frame has its printed label at the top-left; the handwritten value is
+  in the pink comb boxes below it, one character per box.
+- 'There are two name blocks: ''Neugeborenes'' (newborn, left) and ''Mutter'' (mother,
+  right), each with Nachname and Vorname.'
+- Dates are DD.MM.YY (the dots are printed). Times are HH:MM (the colon is printed)
+  followed by 'Uhr'.
+- Checkboxes are marked with an X.
+- The card number (e.g. HD 24010953) is printed at the top and vertically on the left.
+mark_semantics:
+- x
+- tick
+- fill
 identify:
-  anchors: ["NEUGEBORENENSCREENING HEIDELBERG", "Kostenträger", "PFLICHTFELDER", "Probenentnahmedatum"]
-  serial_regex: "^HD\\d{8}$"
-reference_image: null
+  anchors:
+  - NEUGEBORENENSCREENING HEIDELBERG
+  - Kostenträger
+  - PFLICHTFELDER
+  - Probenentnahmedatum
+  serial_regex: ^HD\d{8}$
+reference_image: de_hd_nbs_v1_ref.png
 dropout_colors:
-  - {name: pink_frames, h: [150, 12], s_min: 45, v_min: 120}
+- name: pink_frames
+  h:
+  - 150
+  - 12
+  s_min: 45
+  v_min: 120
 fields:
-  - {key: form.serial_number, label: "Card number printed at top (HD ########)", type: id, style: printed, regex: "^HD\\d{8}$", required: true}
-  - key: billing.payer
-    label: "Kostenträger"
-    type: choice
-    options:
-      - {value: private, label: Privat}
-      - {value: sender, label: Einsender}
-      - {value: health_insurance, label: Krankenkasse}
-      - {value: self_pay, label: Selbstzahler}
-  - {key: baby.birth_register_number, label: "Geburtenbuchnr. oder klinikinterne Kennziffer", type: id, style: comb}
-  - {key: baby.last_name, label: "Neugeborenes - Nachname", type: name, section: Neugeborenes, style: comb, required: true}
-  - {key: baby.first_name, label: "Neugeborenes - Vorname", type: name, section: Neugeborenes, style: comb}
-  - {key: mother.last_name, label: "Mutter - Nachname", type: name, section: Mutter, style: comb}
-  - {key: mother.first_name, label: "Mutter - Vorname", type: name, section: Mutter, style: comb}
-  - {key: baby.birth_date, label: "Geburtstag", type: date, style: comb, required: true}
-  - {key: baby.birth_time, label: "Geburtszeit (Uhr)", type: time, style: comb}
-  - {key: specimen.collection_date, label: "Probenentnahmedatum", type: date, style: comb, required: true}
-  - {key: specimen.collection_time, label: "Probenentnahmezeit (Uhr)", type: time, style: comb}
-  - {key: mother.address_street, label: "Adresse", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü, ẞ. In street names ending in STRAßE/straße, do not confuse handwritten ß with B."}
-  - {key: mother.zip, label: "PLZ", type: postcode, section: Mutter, style: comb, validators: [de_plz]}
-  - {key: mother.city, label: "Ort", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü exactly."}
-  - {key: mother.phone, label: "Telefonnummer der Mutter mit Vorwahl", type: phone, section: Mutter, style: comb, validators: [de_phone]}
-  - {key: baby.transfusion, label: "Transfusion (checkbox)", type: checkbox}
-  - {key: baby.last_transfusion_date, label: "Transfusion am:", type: date}
-  - {key: baby.parenteral_nutrition, label: "Parent. Ernährung (PE) (checkbox)", type: checkbox}
-  - {key: baby.medication, label: "Medikamente (checkbox)", type: checkbox}
-  - {key: baby.birth_weight_g, label: "Geburtsgewicht (g)", type: integer, range: [300, 6500], style: comb}
-  - key: baby.sex
-    label: "Geschlecht"
-    type: choice
-    options: [{value: male, label: M}, {value: female, label: W}]
-  - {key: baby.multiple_birth, label: "Mehrling - ja (checkbox)", type: checkbox}
-  - {key: baby.gestational_age_weeks, label: "Gestationsalter (SSW)", type: integer, range: [20, 45], style: comb}
-  - {key: baby.nationality, label: "Nationalität (Angabe freiwillig)", type: text, hint: "Note: the black oval around 'D' is PRE-PRINTED on every blank card. Return null unless 'D' is additionally marked/crossed by hand or text is handwritten after 'oder'."}
-  - {key: remarks, label: "Sonstiges", type: text, hint: "Large pink box below Telefonnummer. Return null if nothing is handwritten inside; NEVER transcribe the printed pink text 'Sonstiges (positive Familienanamnese, ...)'."}
-  - key: specimen.card_type
-    label: "PFLICHTFELDER: Erstkarte / Folgekarte"
-    type: choice
-    options: [{value: first, label: Erstkarte}, {value: follow_up, label: Folgekarte}]
-  - {key: consent.full_ngs_tracking, label: "Einwilligung gesamtes NGS + Tracking (checkbox)", type: checkbox}
-  - {key: consent.refusal_partial, label: "Ablehnung folgender Teilaspekte (checkbox)", type: checkbox}
-  - {key: baby.hearing_screening_done, label: "Hörscreening durchgeführt (checkbox)", type: checkbox}
+- key: form.serial_number
+  label: 'Card number printed at top (HD ########)'
+  type: id
+  style: printed
+  regex: ^HD\d{8}$
+  required: true
+  roi:
+  - 0.315
+  - 0.015
+  - 0.525
+  - 0.082
+- key: billing.payer
+  label: Kostenträger
+  type: choice
+  options:
+  - value: private
+    label: Privat
+    roi:
+    - 0.212
+    - 0.11
+    - 0.236
+    - 0.146
+  - value: sender
+    label: Einsender
+    roi:
+    - 0.212
+    - 0.155
+    - 0.236
+    - 0.19
+  - value: health_insurance
+    label: Krankenkasse
+    roi:
+    - 0.414
+    - 0.11
+    - 0.438
+    - 0.146
+  - value: self_pay
+    label: Selbstzahler
+    roi:
+    - 0.414
+    - 0.155
+    - 0.438
+    - 0.19
+  roi:
+  - 0.21
+  - 0.1
+  - 0.53
+  - 0.192
+- key: baby.birth_register_number
+  label: Geburtenbuchnr. oder klinikinterne Kennziffer
+  type: id
+  style: comb
+  roi:
+  - 0.592
+  - 0.125
+  - 0.798
+  - 0.188
+- key: baby.last_name
+  label: Neugeborenes - Nachname
+  type: name
+  section: Neugeborenes
+  style: comb
+  required: true
+  roi:
+  - 0.212
+  - 0.245
+  - 0.524
+  - 0.304
+- key: baby.first_name
+  label: Neugeborenes - Vorname
+  type: name
+  section: Neugeborenes
+  style: comb
+  roi:
+  - 0.212
+  - 0.345
+  - 0.524
+  - 0.408
+- key: mother.last_name
+  label: Mutter - Nachname
+  type: name
+  section: Mutter
+  style: comb
+  roi:
+  - 0.54
+  - 0.245
+  - 0.856
+  - 0.304
+- key: mother.first_name
+  label: Mutter - Vorname
+  type: name
+  section: Mutter
+  style: comb
+  roi:
+  - 0.54
+  - 0.345
+  - 0.856
+  - 0.408
+- key: baby.birth_date
+  label: Geburtstag
+  type: date
+  style: comb
+  required: true
+  roi:
+  - 0.212
+  - 0.455
+  - 0.358
+  - 0.516
+- key: baby.birth_time
+  label: Geburtszeit (Uhr)
+  type: time
+  style: comb
+  roi:
+  - 0.37
+  - 0.455
+  - 0.472
+  - 0.516
+- key: specimen.collection_date
+  label: Probenentnahmedatum
+  type: date
+  style: comb
+  required: true
+  roi:
+  - 0.212
+  - 0.56
+  - 0.358
+  - 0.622
+- key: specimen.collection_time
+  label: Probenentnahmezeit (Uhr)
+  type: time
+  style: comb
+  roi:
+  - 0.37
+  - 0.56
+  - 0.472
+  - 0.622
+- key: mother.address_street
+  label: Adresse
+  type: text
+  section: Mutter
+  style: comb
+  hint: Keep German characters such as ß, ä, ö, ü, ẞ. In street names ending in STRAßE/straße,
+    do not confuse handwritten ß with B.
+  roi:
+  - 0.54
+  - 0.452
+  - 0.856
+  - 0.516
+- key: mother.zip
+  label: PLZ
+  type: postcode
+  section: Mutter
+  style: comb
+  validators:
+  - de_plz
+  roi:
+  - 0.54
+  - 0.558
+  - 0.642
+  - 0.622
+- key: mother.city
+  label: Ort
+  type: text
+  section: Mutter
+  style: comb
+  hint: Keep German characters such as ß, ä, ö, ü exactly.
+  roi:
+  - 0.654
+  - 0.558
+  - 0.856
+  - 0.622
+- key: mother.phone
+  label: Telefonnummer der Mutter mit Vorwahl
+  type: phone
+  section: Mutter
+  style: comb
+  validators:
+  - de_phone
+  roi:
+  - 0.54
+  - 0.662
+  - 0.782
+  - 0.728
+- key: baby.transfusion
+  label: Transfusion (checkbox)
+  type: checkbox
+  roi:
+  - 0.215
+  - 0.642
+  - 0.24
+  - 0.676
+  options:
+  - value: 'true'
+    label: Transfusion (checkbox)
+    roi:
+    - 0.215
+    - 0.642
+    - 0.24
+    - 0.676
+- key: baby.last_transfusion_date
+  label: 'Transfusion am:'
+  type: date
+  roi:
+  - 0.35
+  - 0.635
+  - 0.518
+  - 0.676
+- key: baby.parenteral_nutrition
+  label: Parent. Ernährung (PE) (checkbox)
+  type: checkbox
+  roi:
+  - 0.215
+  - 0.68
+  - 0.24
+  - 0.716
+  options:
+  - value: 'true'
+    label: Parent. Ernährung (PE) (checkbox)
+    roi:
+    - 0.215
+    - 0.68
+    - 0.24
+    - 0.716
+- key: baby.medication
+  label: Medikamente (checkbox)
+  type: checkbox
+  roi:
+  - 0.374
+  - 0.68
+  - 0.398
+  - 0.716
+  options:
+  - value: 'true'
+    label: Medikamente (checkbox)
+    roi:
+    - 0.374
+    - 0.68
+    - 0.398
+    - 0.716
+- key: baby.birth_weight_g
+  label: Geburtsgewicht (g)
+  type: integer
+  range:
+  - 300
+  - 6500
+  style: comb
+  roi:
+  - 0.212
+  - 0.768
+  - 0.302
+  - 0.832
+- key: baby.sex
+  label: Geschlecht
+  type: choice
+  options:
+  - value: male
+    label: M
+    roi:
+    - 0.395
+    - 0.764
+    - 0.418
+    - 0.798
+  - value: female
+    label: W
+    roi:
+    - 0.427
+    - 0.764
+    - 0.45
+    - 0.798
+  roi:
+  - 0.39
+  - 0.76
+  - 0.455
+  - 0.825
+- key: baby.multiple_birth
+  label: Mehrling - ja (checkbox)
+  type: checkbox
+  roi:
+  - 0.491
+  - 0.768
+  - 0.514
+  - 0.8
+  options:
+  - value: 'true'
+    label: Mehrling - ja (checkbox)
+    roi:
+    - 0.488
+    - 0.764
+    - 0.51
+    - 0.798
+- key: baby.gestational_age_weeks
+  label: Gestationsalter (SSW)
+  type: integer
+  range:
+  - 20
+  - 45
+  style: comb
+  roi:
+  - 0.212
+  - 0.875
+  - 0.26
+  - 0.938
+- key: baby.nationality
+  label: Nationalität (Angabe freiwillig)
+  type: text
+  hint: 'Note: the black oval around ''D'' is PRE-PRINTED on every blank card. Return
+    null unless ''D'' is additionally marked/crossed by hand or text is handwritten
+    after ''oder''.'
+  roi:
+  - 0.37
+  - 0.865
+  - 0.525
+  - 0.935
+- key: remarks
+  label: Sonstiges
+  type: text
+  hint: Large pink box below Telefonnummer. Return null if nothing is handwritten
+    inside; NEVER transcribe the printed pink text 'Sonstiges (positive Familienanamnese,
+    ...)'.
+  roi:
+  - 0.54
+  - 0.735
+  - 0.782
+  - 0.938
+- key: specimen.card_type
+  label: 'PFLICHTFELDER: Erstkarte / Folgekarte'
+  type: choice
+  options:
+  - value: first
+    label: Erstkarte
+    roi:
+    - 0.874
+    - 0.29
+    - 0.896
+    - 0.322
+  - value: follow_up
+    label: Folgekarte
+    roi:
+    - 0.874
+    - 0.326
+    - 0.896
+    - 0.358
+  roi:
+  - 0.872
+  - 0.285
+  - 0.96
+  - 0.36
+- key: consent.full_ngs_tracking
+  label: Einwilligung gesamtes NGS + Tracking (checkbox)
+  type: checkbox
+  roi:
+  - 0.874
+  - 0.36
+  - 0.896
+  - 0.394
+  options:
+  - value: 'true'
+    label: Einwilligung gesamtes NGS + Tracking (checkbox)
+    roi:
+    - 0.874
+    - 0.36
+    - 0.896
+    - 0.394
+- key: consent.refusal_partial
+  label: Ablehnung folgender Teilaspekte (checkbox)
+  type: checkbox
+  roi:
+  - 0.874
+  - 0.434
+  - 0.896
+  - 0.468
+  options:
+  - value: 'true'
+    label: Ablehnung folgender Teilaspekte (checkbox)
+    roi:
+    - 0.874
+    - 0.434
+    - 0.896
+    - 0.468
+- key: baby.hearing_screening_done
+  label: Hörscreening durchgeführt (checkbox)
+  type: checkbox
+  roi:
+  - 0.868
+  - 0.586
+  - 0.892
+  - 0.62
+  options:
+  - value: 'true'
+    label: Hörscreening durchgeführt (checkbox)
+    roi:
+    - 0.868
+    - 0.586
+    - 0.892
+    - 0.62
 rules:
-  - specimen.collection_date >= baby.birth_date
+- specimen.collection_date >= baby.birth_date

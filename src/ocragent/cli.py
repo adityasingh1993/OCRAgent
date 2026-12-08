@@ -84,6 +84,29 @@ def eval_cmd(
     console.print(rep.to_markdown())
 
 
+@app.command(name="calibrate")
+def calibrate_cmd(
+    pred: Path = typer.Option(Path("outputs"), help="Directory with extraction JSON"),
+    gt: Path = typer.Option(..., help="Directory with ground-truth JSON files"),
+    target_precision: float = typer.Option(0.99, help="Target precision for status=verified"),
+    write_yaml: Optional[Path] = typer.Option(None, help="Optional YAML path to write calibrated thresholds"),
+    config: Optional[Path] = typer.Option(None),
+):
+    """Fit per-category confidence thresholds with Leave-One-Form-Out cross-validation."""
+    from .eval.calibrate import calibrate, save_calibration_yaml
+    from .templates import TemplateRegistry
+
+    s = load_settings(config)
+    reg = TemplateRegistry(s.resolve(s.paths.templates), s.resolve("assets"))
+    res = calibrate(pred, gt, reg, target_precision=target_precision, min_families=s.decision.verified_min_families)
+    md = res.to_markdown()
+    (pred / "calibration_report.md").write_text(md, encoding="utf-8")
+    console.print(md)
+    if write_yaml:
+        save_calibration_yaml(res, write_yaml)
+        console.print(f"\nSaved calibrated thresholds to {write_yaml}")
+
+
 @template_app.command("list")
 def template_list(config: Optional[Path] = typer.Option(None)):
     """List registered templates."""
@@ -156,6 +179,43 @@ def template_add_rois(
     vlm = make_vlm(s.models.escalation or s.models.primary, s)
     out = add_rois(vlm, template_file, image, s.resolve("assets"))
     console.print(f"ROI proposal written to {out}. Review with `ocragent template preview`, then replace the original.")
+
+
+@template_app.command("make-blank")
+def template_make_blank(
+    template_id: str = typer.Argument(..., help="Template id, e.g. us_ne_care"),
+    images: list[Path] = typer.Argument(..., help="2 or more filled scans/PDFs of this form"),
+    update_yaml: bool = typer.Option(True, help="Set reference_image in templates/<id>.yaml"),
+    config: Optional[Path] = typer.Option(None),
+):
+    """Synthesize a clean reference image in git-ignored assets/ by aligning 2+ filled scans."""
+    import yaml
+
+    from .vision.blank import synthesize_blank
+
+    s = load_settings(config)
+    blank = synthesize_blank(images, s.registration.min_inliers, s.registration.min_inlier_ratio)
+    assets = s.resolve("assets")
+    assets.mkdir(parents=True, exist_ok=True)
+    ref_name = f"{template_id}_v1_ref.png"
+    out_path = assets / ref_name
+    blank.save(out_path)
+    console.print(f"Synthesized blank saved to {out_path} ({blank.width}x{blank.height})")
+    if update_yaml:
+        yml = s.resolve(s.paths.templates) / f"{template_id}.yaml"
+        if yml.exists():
+            txt = yml.read_text(encoding="utf-8")
+            data = yaml.safe_load(txt)
+            data["reference_image"] = ref_name
+            # preserve YAML comments if simple single-line replacement works
+            if "reference_image:" in txt:
+                import re
+
+                txt = re.sub(r"^reference_image:.*$", f"reference_image: {ref_name}", txt, count=1, flags=re.M)
+                yml.write_text(txt, encoding="utf-8")
+            else:
+                yml.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+            console.print(f"Updated reference_image -> {ref_name} in {yml}")
 
 
 @template_app.command("preview")

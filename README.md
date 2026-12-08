@@ -104,16 +104,22 @@ ocragent extract /path/to/forms --out outputs --mode max -v
 
 Each page produces `outputs/<filename>.p<page>.json` plus `outputs/summary.json`.
 
-### 4. Optional: Enable geometric registration & per-field ROIs
-Out of the box, templates work immediately via VLM reading + visual grounding. Once you have a clean blank (or clean reference) scan of a form locally, run:
-```bash
-ocragent template add-rois templates/us_oh_nbs.yaml /path/to/blank_ohio.png
-ocragent template preview us_oh_nbs --out outputs/ohio_rois.png
-# After inspecting outputs/ohio_rois.png, replace templates/us_oh_nbs.yaml with templates/us_oh_nbs.rois.yaml
-```
-With `reference_image` + `roi` set, incoming scans in any rotation (`0°/90°/180°/270°`) or phone perspective are warped onto the canonical frame via SIFT + RANSAC homography before cropping.
+### 4. Enable geometric registration & per-field ROIs
+All 4 included templates (`us_ne_care`, `us_oh_nbs`, `de_hd_nbs`, `br_hmipv`) already ship with **100% of field and option `roi` coordinates populated** (`152/152` fields) plus a **5-class ONNX Mark Classifier CNN** ([`models/mark_cnn.onnx`](models/mark_cnn.onnx), trained purely on synthetic OpenCV checkboxes/bubbles/word-boxes and executed via `cv2.dnn` with zero PyTorch/onnxruntime dependency).
 
-### 5. Evaluate accuracy against ground truth
+To activate geometric SIFT registration locally (since patient form images are never stored in git), synthesize local reference blanks in git-ignored `assets/` from 2+ filled scans per region:
+```bash
+ocragent template make-blank us_ne_care /path/to/ne_1.jpeg /path/to/ne_2.jpeg
+ocragent template make-blank us_oh_nbs  /path/to/oh_1.jpeg /path/to/oh_2.jpeg
+ocragent template make-blank de_hd_nbs  /path/to/de_1.jpeg /path/to/de_2.jpeg
+ocragent template make-blank br_hmipv   /path/to/br_1.jpeg /path/to/br_2.jpeg
+
+# Optional visual check of aligned ROIs:
+ocragent template preview us_oh_nbs --out outputs/ohio_rois.png
+```
+With `assets/<id>_v1_ref.png` present, incoming scans in any rotation (`0°/90°/180°/270°`) or phone perspective are warped onto the canonical frame via SIFT + RANSAC homography before cropping, and checkboxes/bubbles are scored deterministically by `mark_cnn.onnx`.
+
+### 5. Evaluate accuracy & calibrate confidence thresholds
 Create `<image_stem>.json` files in `groundtruth/`:
 ```json
 {
@@ -125,11 +131,12 @@ Create `<image_stem>.json` files in `groundtruth/`:
   }
 }
 ```
-Then score:
+Then score and fit Leave-One-Form-Out calibrated thresholds:
 ```bash
 ocragent eval --pred outputs --gt groundtruth
+ocragent calibrate --pred outputs --gt groundtruth --target-precision 0.995 --write-yaml config/calibrated.yaml
 ```
-Writes `outputs/eval_report.md` (overall accuracy, accuracy on `verified` vs `low_confidence`, per-template and per-field-type breakdown) and `outputs/errors.csv`.
+Writes `outputs/eval_report.md`, `outputs/errors.csv`, and `outputs/calibration_report.md` (out-of-sample `verified` precision, coverage, and per-category thresholds).
 
 ---
 

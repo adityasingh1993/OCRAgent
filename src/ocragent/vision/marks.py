@@ -103,11 +103,34 @@ def classify_patch(page: Image.Image, roi: list[float], dropout: list[DropoutCol
     return {c: float(probs[i]) for i, c in enumerate(CLASSES)}
 
 
+def _ref_diff_scores(page: Image.Image, reference: Image.Image, opts, dropout: list[DropoutColor],
+                     pad: float = 0.06) -> dict[str, float]:
+    """Fraction of pixels per option box that are significantly darker than the reference blank."""
+    scores: dict[str, float] = {}
+    k3 = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+    for o in opts:
+        c_in = crop_norm(page, o.roi, pad=pad)
+        c_rf = crop_norm(reference, o.roi, pad=pad)
+        if dropout:
+            c_in = apply_dropout(c_in, dropout)
+            c_rf = apply_dropout(c_rf, dropout)
+        g_in = _norm_bg(cv2.cvtColor(pil_to_bgr(c_in), cv2.COLOR_BGR2GRAY))
+        g_rf = _norm_bg(cv2.cvtColor(pil_to_bgr(c_rf), cv2.COLOR_BGR2GRAY))
+        if g_in.shape != g_rf.shape:
+            g_rf = cv2.resize(g_rf, (g_in.shape[1], g_in.shape[0]), interpolation=cv2.INTER_AREA)
+        # 1px registration jitter tolerance: compare against darkest pixel in 3x3 of reference
+        g_rf_tol = cv2.erode(g_rf, k3)
+        extra = (g_rf_tol.astype(np.int16) - g_in.astype(np.int16)) > 35
+        scores[o.value] = round(float(extra.mean()), 4)
+    return scores
+
+
 def read_marks(page: Image.Image, field_spec: FieldSpec, dropout: list[DropoutColor],
                mark_semantics: list[str] | None = None,
                blank_scores: dict[str, float] | None = None,
                on_thresh: float = 0.50, margin: float = 0.25,
-               onnx_path: Path | None = None) -> MarkResult | None:
+               onnx_path: Path | None = None,
+               reference: Image.Image | None = None) -> MarkResult | None:
     opts = [o for o in field_spec.options if o.roi]
     if not opts:
         return None
@@ -140,6 +163,13 @@ def read_marks(page: Image.Image, field_spec: FieldSpec, dropout: list[DropoutCo
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     if field_spec.type == FieldType.multi_choice:
         sel = [o.value for o in opts if scores[o.value] >= on_thresh]
+        # On tight word-box rows (e.g. BR GÊMEOS), a neighbouring circle can bleed into an adjacent box;
+        # when reference blank is available, prune false positives whose extra-ink diff is much lower.
+        if reference is not None and len(sel) > 1 and "circle" in (mark_semantics or []):
+            diffs = _ref_diff_scores(page, reference, opts, dropout)
+            max_d = max((diffs[v] for v in sel), default=0.0)
+            if max_d >= 0.08:
+                sel = [v for v in sel if diffs[v] >= max(0.08, 0.5 * max_d)]
         confident = all(abs(v - on_thresh) >= margin / 2 for v in scores.values())
         return MarkResult(sel, scores, confident, cprobs, "cnn")
 
@@ -153,7 +183,14 @@ def read_marks(page: Image.Image, field_spec: FieldSpec, dropout: list[DropoutCo
     second = ranked[1][1] if len(ranked) > 1 else 0.0
     if top_v < on_thresh:
         return MarkResult([], scores, top_v < (on_thresh - margin / 2), cprobs, "cnn")
-    if (top_v - second) < 0.05:  # near-tie between two options: abstain rather than picking arbitrarily
+    if (top_v - second) < 0.05:  # near-tie between two options (e.g. shaded S/N or circle bleed)
+        if reference is not None:
+            diffs = _ref_diff_scores(page, reference, opts, dropout)
+            dranked = sorted(diffs.items(), key=lambda kv: kv[1], reverse=True)
+            dk, dv = dranked[0]
+            d2 = dranked[1][1] if len(dranked) > 1 else 0.0
+            if dv >= 0.07 and dv >= max(d2 + 0.04, d2 * 1.45):
+                return MarkResult([dk], diffs, dv >= d2 * 2.0, cprobs, "ref_diff")
         return None
     return MarkResult([top_k], scores, (top_v - second) >= margin, cprobs, "cnn")
 

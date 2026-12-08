@@ -125,14 +125,16 @@ class Pipeline:
 
         # 2) ONNX CNN / CV mark reading & empty-ink detection where ROIs are known
         if registered:
+            ref_path = self.registry.reference_path(t)
+            ref_img = Image.open(ref_path).convert("RGB") if ref_path else None
             for f in fields:
                 if f.type in CHOICES:
-                    mr = read_marks(work, f, t.dropout_colors, mark_semantics=t.mark_semantics)
+                    mr = read_marks(work, f, t.dropout_colors, mark_semantics=t.mark_semantics, reference=ref_img)
                     if mr:
                         val: Any = mr.selected if f.type == FieldType.multi_choice else (mr.selected[0] if mr.selected else None)
                         if f.type == FieldType.checkbox:
                             val = mr.selected == ["true"]
-                        w = (0.85 if mr.confident else 0.45) if mr.method == "cnn" else (0.75 if mr.confident else 0.3)
+                        w = (0.85 if mr.confident else 0.45) if mr.method in ("cnn", "ref_diff") else (0.75 if mr.confident else 0.3)
                         cands[f.key].append(Candidate(f"marks:{mr.method}", "marks", val, weight=w,
                                                       meta={"scores": mr.scores, "probs": mr.class_probs}))
                 elif f.roi and f.style != "printed":

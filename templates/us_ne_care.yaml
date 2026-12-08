@@ -1,0 +1,96 @@
+id: us_ne_care
+version: 1
+name: Nebraska Newborn Screening Program - Collection and Reporting (CARE) Form
+country: US
+locale: en-US
+date_format: MM/DD/YY
+phone_country: US
+description: Revvity-processed Nebraska NBS card. Upper-left block has labels left of values; lower-left and right
+  columns have values written ON the line ABOVE the printed label.
+layout_notes:
+  - "Upper-left block (Birth, Collection, Collector's initials, NICU, ...): value is to the RIGHT of the label."
+  - "Lower-left (baby/mother names, address) and right column (submitter, physicians): the handwritten value is on the line ABOVE its printed label."
+  - "Dates are written in three parts separated by '/': month / day / year. Times are military (24h)."
+  - "The serial number (e.g. NE24001898) is printed vertically on the right edge and again under the barcode."
+  - "Text that is struck through with a line is cancelled."
+mark_semantics: [x, tick, fill]
+identify:
+  anchors: ["NEBRASKA NEWBORN SCREENING PROGRAM", "COLLECTION AND REPORTING (CARE) FORM"]
+  serial_regex: "^NE\\d{8}$"
+reference_image: null   # set after `ocragent template add-rois` (stored in git-ignored assets/)
+dropout_colors: []      # black & white form
+fields:
+  - {key: form.serial_number, label: "SN (printed serial, e.g. NE24001898)", type: id, regex: "^NE\\d{8}$", style: printed, required: true}
+  - {key: baby.birth_date, label: "Birth Date", type: date, required: true}
+  - {key: baby.birth_time, label: "Birth Time (Military)", type: time}
+  - {key: specimen.collection_date, label: "Collection Date", type: date, required: true}
+  - {key: specimen.collection_time, label: "Collection Time (Military)", type: time}
+  - {key: specimen.collector_initials, label: "Collector's initials", type: text}
+  - {key: baby.gestational_age_weeks, label: "Gestational Age", type: integer, range: [20, 45]}
+  - {key: baby.birth_weight_g, label: "Birth Weight (Grams)", type: integer, range: [300, 6500]}
+  - key: baby.nicu_admit
+    label: "NICU Admit"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - key: baby.cchd_test
+    label: "CCHD Test"
+    type: choice
+    options: [{value: pass, label: Pass}, {value: fail, label: Fail}, {value: not_done, label: Not Done}]
+  - key: specimen.type
+    label: "Is this specimen"
+    type: choice
+    options:
+      - {value: initial, label: "Initial specimen"}
+      - {value: repeat_48_72h, label: "48-72 hour repeat"}
+      - {value: other_repeat, label: "Other repeat"}
+      - {value: repeat_28d_discharge, label: "28 day/ discharge repeat for a < 2000 gram birth"}
+  - key: baby.transfused
+    label: "Has baby EVER been transfused"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - {key: baby.last_transfusion_date, label: "If Yes, Date last transfused", type: date}
+  - {key: baby.last_transfusion_time, label: "Time (Military) of last transfusion", type: time}
+  - key: baby.tpn
+    label: "Baby receiving TPN"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - key: baby.tpn_interrupted_3h
+    label: "If TPN yes, was it interrupted 3 hours before taking this specimen"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - key: baby.meconium_ileus
+    label: "Baby has Meconium Ileus or other bowel obstruction"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - {key: baby.last_name, label: "Baby's last name", type: name, section: baby, required: true}
+  - {key: baby.first_name, label: "First name", type: name, section: baby}
+  - {key: baby.middle_name, label: "Middle", type: name, section: baby}
+  - {key: baby.medical_record_number, label: "Patient Record Number", type: id, section: baby}
+  - {key: baby.place_of_birth, label: "Place of Birth", type: text, section: baby}
+  - key: baby.home_birth
+    label: "Home Birth"
+    type: choice
+    options: [{value: "yes", label: "Yes"}, {value: "no", label: "No"}]
+  - key: baby.sex
+    label: "Sex"
+    type: choice
+    options: [{value: male, label: M}, {value: female, label: F}, {value: unknown, label: Unknown}]
+  - {key: mother.last_name, label: "Mother's last name", type: name, section: mother}
+  - {key: mother.first_name, label: "First name (mother)", type: name, section: mother}
+  - {key: mother.middle_name, label: "Middle (mother)", type: name, section: mother}
+  - {key: mother.address_street, label: "Address", type: text, section: mother}
+  - {key: mother.city, label: "City", type: text, section: mother}
+  - {key: mother.state, label: "State", type: state, section: mother, validators: [us_state]}
+  - {key: mother.zip, label: "ZIP", type: postcode, section: mother, validators: [us_zip]}
+  - {key: mother.phone, label: "Mother's Phone", type: phone, section: mother, validators: [us_phone]}
+  - {key: mother.birth_date, label: "Mother's DOB", type: date, section: mother}
+  - {key: submitter.name, label: "Name of Submitter / Facility", type: text, section: right column}
+  - {key: submitter.city, label: "City (submitter)", type: text, section: right column}
+  - {key: submitter.state, label: "State (if other than NE)", type: state, section: right column, validators: [us_state]}
+  - {key: physician.ordering_name, label: "Name of Ordering Physician", type: name, section: right column}
+  - {key: physician.ordering_phone, label: "Ordering Physician's Phone", type: phone, section: right column, validators: [us_phone]}
+  - {key: physician.followup_name, label: "Name of Physician following baby post-discharge", type: name, section: right column}
+  - {key: physician.followup_phone, label: "Post-discharge Physician's Phone", type: phone, section: right column, validators: [us_phone]}
+rules:
+  - specimen.collection_date >= baby.birth_date
+  - mother.birth_date < baby.birth_date

@@ -1,0 +1,193 @@
+"""End-to-end extraction pipeline (deterministic DAG + bounded agentic adjudication)."""
+from __future__ import annotations
+
+import logging
+import time
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from . import __version__
+from .agents.adjudicator import ReActAdjudicator, ladder
+from .config import Settings
+from .identify import identify
+from .io import PageImage, load_document
+from .llm import ModelSet, build_models
+from .output import FieldResult, FormResult, TemplateInfo
+from .readers import prompts
+from .readers.readers import Candidate, field_crop, locate_field, read_crop, read_ocr, read_page
+from .reconcile import reconcile
+from .templates import CHOICES, FieldSpec, FieldType, Template, TemplateRegistry
+from .validate import check_rules
+from .vision.image_ops import apply_dropout, ink_ratio, normalize_page, resize_max, rotate_k90
+from .vision.marks import read_marks
+
+log = logging.getLogger(__name__)
+
+
+class Pipeline:
+    def __init__(self, settings: Settings, models: ModelSet | None = None, registry: TemplateRegistry | None = None):
+        self.s = settings
+        self.models = models or build_models(settings)
+        self.registry = registry or TemplateRegistry(settings.resolve(settings.paths.templates),
+                                                     settings.resolve("assets"))
+
+    # ------------------------------------------------------------------ public
+    def process_file(self, path: str | Path, template_id: str | None = None) -> list[FormResult]:
+        self.registry.maybe_reload()
+        try:
+            pages = load_document(path)
+        except Exception as e:
+            return [FormResult(file=str(path), page=0, status="error", error=f"load failed: {e}")]
+        return [self.process_page(p, template_id) for p in pages]
+
+    def process_page(self, pg: PageImage, template_id: str | None = None) -> FormResult:
+        t0 = time.time()
+        timings: dict[str, float] = {}
+        try:
+            return self._process(pg, template_id, timings, t0)
+        except Exception as e:  # never crash a batch
+            log.exception("failed on %s", pg.id)
+            return FormResult(file=pg.source, page=pg.page_no, status="error", error=repr(e))
+
+    # ------------------------------------------------------------------ core
+    def _process(self, pg: PageImage, template_id: str | None, timings: dict, t0: float) -> FormResult:
+        s = self.s
+        m = self.models
+        if s.mode != "max":  # OCR specialist + escalation model only in max mode
+            m = ModelSet(self.models.primary, None, None, self.models.ocr_prompt)
+        page = normalize_page(pg.image)
+
+        tic = time.time()
+        ident = identify(page, self.registry, m.primary, s, template_id)
+        timings["identify"] = time.time() - tic
+        if ident.template is None:
+            return self._generic(pg, page, ident, timings, t0)
+        t = ident.template
+
+        registered = bool(ident.registration and ident.registration.ok)
+        work = ident.registration.warped if registered else rotate_k90(page, ident.rotation_ccw)
+
+        fields = t.fields
+        cands: dict[str, list[Candidate]] = {f.key: [] for f in fields}
+        boxes: dict[str, list[float] | None] = {f.key: (f.roi if registered else None) for f in fields}
+
+        # 1) whole-page reads
+        tic = time.time()
+        votes = 1 if s.mode == "fast" else max(1, s.reading.page_votes)
+        for vote in read_page(m.primary, work, t, fields, votes, s.reading.sample_temperature,
+                              s.reading.max_tokens_page, s.reading.max_page_side):
+            for k, c in vote.items():
+                cands[k].append(c)
+        timings["page_read"] = time.time() - tic
+
+        # 2) classical mark reading where option ROIs are known
+        if registered:
+            for f in fields:
+                if f.type in CHOICES:
+                    mr = read_marks(work, f, t.dropout_colors)
+                    if mr:
+                        val: Any = mr.selected if f.type == FieldType.multi_choice else (mr.selected[0] if mr.selected else None)
+                        if f.type == FieldType.checkbox:
+                            val = mr.selected == ["true"]
+                        cands[f.key].append(Candidate("marks:cv", "marks", val, weight=0.8 if mr.confident else 0.3,
+                                                      meta={"scores": mr.scores}))
+
+        results = {f.key: reconcile(f, cands[f.key], t, s) for f in fields}
+
+        # 3) crop verification
+        if s.mode != "fast":
+            tic = time.time()
+            for f in fields:
+                r = results[f.key]
+                need = r.status == "low_confidence"
+                if not need:
+                    continue
+                box = boxes[f.key] or locate_field(m.primary, work, t, f, s.reading.grounding_coords,
+                                                   s.reading.max_page_side)
+                if not box:
+                    continue
+                boxes[f.key] = box
+                crop = field_crop(work, box, s.reading.crop_padding)
+                read_img = apply_dropout(crop, t.dropout_colors) if (t.dropout_colors and not pg.bilevel) else crop
+                if registered and f.roi and f.type not in CHOICES:
+                    if ink_ratio(apply_dropout(field_crop(work, box, 0.0), t.dropout_colors)) < 0.002:
+                        cands[f.key].append(Candidate("ink:cv", "ink", None, weight=0.8))
+                cands[f.key] += read_crop(m.primary, read_img, t, f, "crop", s.reading.crop_votes,
+                                          s.reading.sample_temperature, s.reading.max_tokens_crop)
+                if m.ocr and f.type not in CHOICES:
+                    cands[f.key] += read_ocr(m.ocr, read_img, f, m.ocr_prompt)
+                results[f.key] = reconcile(f, cands[f.key], t, s)
+                results[f.key].bbox = box
+            timings["crop_verify"] = time.time() - tic
+
+            # 4) adjudication of remaining disputes
+            tic = time.time()
+            for f in fields:
+                r = results[f.key]
+                if r.status != "low_confidence" or not boxes.get(f.key):
+                    continue
+                if s.adjudicator.strategy == "react":
+                    extra = ReActAdjudicator(work, boxes[f.key], t, f, m, s).run(cands[f.key], r.errors)
+                else:
+                    extra = ladder(work, boxes[f.key], t, f, m, s)
+                cands[f.key] += extra
+                results[f.key] = reconcile(f, cands[f.key], t, s)
+                results[f.key].bbox = boxes[f.key]
+            timings["adjudicate"] = time.time() - tic
+
+        # 5) cross-field rules (flag, never auto-fix)
+        values = {k: r.value for k, r in results.items()}
+        violations = check_rules(values, t)
+        for v in violations:
+            for k in v["fields"]:
+                results[k].flags.append(f"rule:{v['rule']}")
+                results[k].status = "low_confidence"
+
+        low = [k for k, r in results.items() if r.status == "low_confidence"]
+        timings["total"] = time.time() - t0
+        return FormResult(
+            file=pg.source, page=pg.page_no,
+            status="has_low_confidence" if low else "ok",
+            template=TemplateInfo(id=t.id, version=t.version, name=t.name, match_method=ident.method,
+                                  match_score=round(ident.score, 3)),
+            orientation_deg=ident.registration.rotation if registered else ident.rotation_ccw,
+            registered=registered,
+            data={k: r.value for k, r in results.items()},
+            low_confidence_fields=low,
+            fields=results,
+            rule_violations=violations,
+            meta=self._meta(timings),
+        )
+
+    # ------------------------------------------------------------------ unknown template
+    def _generic(self, pg: PageImage, page: Image.Image, ident, timings, t0) -> FormResult:
+        prompt = ("Extract every printed label and its handwritten/marked value from this form. "
+                  "Transcribe exactly; empty -> null. Return JSON: {\"pairs\": [{\"label\": ..., \"value\": ...}]}")
+        work = rotate_k90(page, ident.rotation_ccw)
+        fields: dict[str, FieldResult] = {}
+        try:
+            d = self.models.primary.generate_json(prompt, [resize_max(work, self.s.reading.max_page_side)],
+                                                  prompts.SYSTEM, max_tokens=self.s.reading.max_tokens_page)
+            for i, p in enumerate(d.get("pairs", []) if isinstance(d, dict) else []):
+                key = f"generic.{i:03d}"
+                fields[key] = FieldResult(key=key, label=str(p.get("label")), type="text", value=p.get("value"),
+                                          raw=p.get("value"), status="low_confidence", flags=["unknown_template"])
+        except Exception as e:
+            log.warning("generic extraction failed: %s", e)
+        timings["total"] = time.time() - t0
+        return FormResult(file=pg.source, page=pg.page_no, status="unknown_template",
+                          orientation_deg=ident.rotation_ccw,
+                          data={f.label: f.value for f in fields.values()},
+                          low_confidence_fields=list(fields), fields=fields,
+                          meta=self._meta(timings) | {"title_text": ident.title_text})
+
+    def _meta(self, timings: dict) -> dict:
+        m = self.s.models
+        return {
+            "pipeline_version": __version__, "mode": self.s.mode, "backend": self.s.backend,
+            "models": {"primary": m.primary, "escalation": m.escalation, "ocr": m.ocr},
+            "adjudicator": self.s.adjudicator.strategy,
+            "timings_s": {k: round(v, 2) for k, v in timings.items()},
+        }

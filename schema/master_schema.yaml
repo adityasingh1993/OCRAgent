@@ -1,0 +1,698 @@
+# Canonical output keys shared by all templates. Curate descriptions; keep keys stable.
+version: 1
+keys:
+  baby.alias:
+    type: name
+    description: (3) ALIAS
+    used_by:
+    - us_oh_nbs
+  baby.amish:
+    type: choice
+    description: (13) IS BABY OF AMISH / MENNONITE ANCESTRY?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  baby.birth_date:
+    type: date
+    description: DATA DE NASCIMENTO
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.birth_order:
+    type: choice
+    description: (10) ORDER IF MULTIPLE BIRTH
+    used_by:
+    - us_oh_nbs
+    options:
+    - a
+    - b
+    - c
+    - other
+  baby.birth_register_number:
+    type: id
+    description: Geburtenbuchnr. oder klinikinterne Kennziffer
+    used_by:
+    - de_hd_nbs
+  baby.birth_time:
+    type: time
+    description: Geburtszeit (Uhr)
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.birth_weight_g:
+    type: integer
+    description: PESO NASC. (GRAMAS)
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+  baby.cchd_test:
+    type: choice
+    description: CCHD Test
+    used_by:
+    - us_ne_care
+    options:
+    - pass
+    - fail
+    - not_done
+  baby.cns:
+    type: id
+    description: CARTÃO SUS
+    used_by:
+    - br_hmipv
+  baby.current_weight_g:
+    type: integer
+    description: (9) CURRENT WEIGHT - GRAM boxes
+    used_by:
+    - us_oh_nbs
+  baby.current_weight_lb:
+    type: integer
+    description: (9) CURRENT WEIGHT - LB boxes
+    used_by:
+    - us_oh_nbs
+  baby.current_weight_oz:
+    type: integer
+    description: (9) CURRENT WEIGHT - OZ boxes
+    used_by:
+    - us_oh_nbs
+  baby.diagnoses:
+    type: multi_choice
+    description: (18) BABY HAS BEEN DIAGNOSED WITH
+    used_by:
+    - us_oh_nbs
+    options:
+    - ambiguous_genitalia
+    - meconium_ileus
+    - gastroschisis
+    - in_utero_cftr_modulators
+    - bowel_atresia
+    - none
+  baby.feeding:
+    type: multi_choice
+    description: ALIMENTAÇÃO
+    used_by:
+    - br_hmipv
+    - us_oh_nbs
+    options:
+    - breast
+    - breast_milk
+    - lactose_formula
+    - non_lactose_formula
+    - npo
+    - other
+    - tpn
+  baby.first_name:
+    type: name
+    description: Neugeborenes - Vorname
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.full_name:
+    type: name
+    description: RN
+    used_by:
+    - br_hmipv
+  baby.gestational_age_weeks:
+    type: integer
+    description: Gestationsalter (SSW)
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.hearing_screening_done:
+    type: checkbox
+    description: Hörscreening durchgeführt (checkbox)
+    used_by:
+    - de_hd_nbs
+  baby.hispanic:
+    type: choice
+    description: (12) IS BABY OF HISPANIC / LATINO ETHNICITY?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  baby.home_birth:
+    type: choice
+    description: Home Birth
+    used_by:
+    - us_ne_care
+    options:
+    - 'yes'
+    - 'no'
+  baby.intensive_care:
+    type: choice
+    description: (15) DOES THE BABY REQUIRE INTENSIVE OR SPECIAL MEDICAL CARE?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  baby.last_name:
+    type: name
+    description: Neugeborenes - Nachname
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.last_transfusion_date:
+    type: date
+    description: DATA (transfusão)
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  baby.last_transfusion_time:
+    type: time
+    description: Time (Military) of last transfusion
+    used_by:
+    - us_ne_care
+    - us_oh_nbs
+  baby.meconium_ileus:
+    type: choice
+    description: ÍLEO MECONIAL
+    used_by:
+    - br_hmipv
+    - us_ne_care
+    options:
+    - 'no'
+    - 'yes'
+  baby.medical_record_number:
+    type: id
+    description: Patient Record Number
+    used_by:
+    - us_ne_care
+    - us_oh_nbs
+  baby.medication:
+    type: checkbox
+    description: Medikamente (checkbox)
+    used_by:
+    - de_hd_nbs
+  baby.middle_name:
+    type: name
+    description: Middle
+    used_by:
+    - us_ne_care
+  baby.multiple_birth:
+    type: checkbox
+    description: Mehrling - ja (checkbox)
+    used_by:
+    - de_hd_nbs
+  baby.nationality:
+    type: text
+    description: 'Nationalität (Angabe freiwillig): circled D or text after ''oder'''
+    used_by:
+    - de_hd_nbs
+  baby.nicu_admit:
+    type: choice
+    description: NICU Admit
+    used_by:
+    - us_ne_care
+    options:
+    - 'yes'
+    - 'no'
+  baby.parenteral_nutrition:
+    type: checkbox
+    description: Parent. Ernährung (PE) (checkbox)
+    used_by:
+    - de_hd_nbs
+  baby.place_of_birth:
+    type: text
+    description: Place of Birth
+    used_by:
+    - us_ne_care
+  baby.premature:
+    type: choice
+    description: PREMATURO
+    used_by:
+    - br_hmipv
+    options:
+    - 'yes'
+    - 'no'
+  baby.premature_weeks:
+    type: integer
+    description: SEMANAS
+    used_by:
+    - br_hmipv
+  baby.race:
+    type: choice
+    description: RAÇA/COR
+    used_by:
+    - br_hmipv
+    - us_oh_nbs
+    options:
+    - asian
+    - black
+    - brown
+    - indigenous
+    - native_american_alaskan
+    - other
+    - pacific_islander
+    - white
+    - yellow
+  baby.receiving_facility:
+    type: text
+    description: (17) RECEIVING FACILITY
+    used_by:
+    - us_oh_nbs
+  baby.sex:
+    type: choice
+    description: SEXO
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+    options:
+    - ambiguous
+    - female
+    - male
+    - undetermined
+    - unknown
+  baby.tpn:
+    type: choice
+    description: Baby receiving TPN
+    used_by:
+    - us_ne_care
+    options:
+    - 'yes'
+    - 'no'
+  baby.tpn_interrupted_3h:
+    type: choice
+    description: If TPN yes, was it interrupted 3 hours before taking this specimen
+    used_by:
+    - us_ne_care
+    options:
+    - 'yes'
+    - 'no'
+  baby.transfer_pending:
+    type: choice
+    description: (16) IS A TRANSFER TO ANOTHER FACILITY PENDING?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  baby.transfused:
+    type: choice
+    description: TRANSFUSÃO
+    used_by:
+    - br_hmipv
+    - us_ne_care
+    - us_oh_nbs
+    options:
+    - 'no'
+    - 'yes'
+  baby.transfusion:
+    type: checkbox
+    description: Transfusion (checkbox)
+    used_by:
+    - de_hd_nbs
+  baby.twins:
+    type: multi_choice
+    description: GÊMEOS
+    used_by:
+    - br_hmipv
+    options:
+    - 'yes'
+    - twin_1
+    - twin_2
+    - twin_3
+    - 'no'
+  billing.payer:
+    type: choice
+    description: Kostenträger
+    used_by:
+    - de_hd_nbs
+    options:
+    - private
+    - sender
+    - health_insurance
+    - self_pay
+  birth.attendant_first_name:
+    type: name
+    description: (44) attending FIRST NAME
+    used_by:
+    - us_oh_nbs
+  birth.attendant_last_name:
+    type: name
+    description: (43) attending LAST NAME
+    used_by:
+    - us_oh_nbs
+  birth.facility_name:
+    type: text
+    description: (42) birth facility name
+    used_by:
+    - us_oh_nbs
+  birth.outside_hospital:
+    type: choice
+    description: (41) WAS BABY BORN AT HOME OR OUTSIDE OF A HOSPITAL/CERTIFIED BIRTHING
+      CENTER?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  consent.full_ngs_tracking:
+    type: checkbox
+    description: Einwilligung gesamtes NGS + Tracking (checkbox)
+    used_by:
+    - de_hd_nbs
+  consent.refusal_partial:
+    type: checkbox
+    description: Ablehnung folgender Teilaspekte (checkbox)
+    used_by:
+    - de_hd_nbs
+  form.barcode_number:
+    type: id
+    description: Number printed under the barcode at bottom right
+    used_by:
+    - br_hmipv
+  form.serial_number:
+    type: id
+    description: 'Card number printed at top (HD ########)'
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  guardian.cpf:
+    type: id
+    description: CPF
+    used_by:
+    - br_hmipv
+  mother.address_street:
+    type: text
+    description: ENDEREÇO
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+  mother.birth_date:
+    type: date
+    description: Mother's DOB
+    used_by:
+    - us_ne_care
+  mother.city:
+    type: text
+    description: CIDADE
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+  mother.corticoid_last_15d:
+    type: choice
+    description: A MÃE USOU CORTICÓIDE NA ÚLTIMA QUINZENA DE GESTAÇÃO?
+    used_by:
+    - br_hmipv
+    options:
+    - 'yes'
+    - 'no'
+  mother.corticoid_name:
+    type: text
+    description: QUAL (corticoid name)
+    used_by:
+    - br_hmipv
+  mother.first_name:
+    type: name
+    description: Mutter - Vorname
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+  mother.full_name:
+    type: name
+    description: MÃE
+    used_by:
+    - br_hmipv
+  mother.last_name:
+    type: name
+    description: Mutter - Nachname
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+  mother.middle_name:
+    type: name
+    description: Middle (mother)
+    used_by:
+    - us_ne_care
+  mother.neighborhood:
+    type: text
+    description: BAIRRO
+    used_by:
+    - br_hmipv
+  mother.phone:
+    type: phone
+    description: TEL. (first number, before 'E')
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+  mother.phone_2:
+    type: phone
+    description: TEL. (second number, after 'E')
+    used_by:
+    - br_hmipv
+  mother.state:
+    type: state
+    description: ESTADO
+    used_by:
+    - br_hmipv
+    - us_ne_care
+  mother.zip:
+    type: postcode
+    description: CEP
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+  parent.address_street:
+    type: text
+    description: (26) ADDRESS
+    used_by:
+    - us_oh_nbs
+  parent.city:
+    type: text
+    description: (27) CITY
+    used_by:
+    - us_oh_nbs
+  parent.county:
+    type: text
+    description: (28) COUNTY
+    used_by:
+    - us_oh_nbs
+  parent.first_name:
+    type: name
+    description: (25) FIRST NAME
+    used_by:
+    - us_oh_nbs
+  parent.last_name:
+    type: name
+    description: (24) LAST NAME
+    used_by:
+    - us_oh_nbs
+  parent.mother_surrendering_custody:
+    type: choice
+    description: (22) IS BIRTH MOTHER SURRENDERING CUSTODY OF BABY?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+    - unknown
+  parent.phone:
+    type: phone
+    description: (31) PHONE
+    used_by:
+    - us_oh_nbs
+  parent.relationship:
+    type: choice
+    description: (23) INFORMATION PROVIDED IS FOR
+    used_by:
+    - us_oh_nbs
+    options:
+    - birth_mother
+    - father
+    - adoptive_parent
+    - guardian
+    - other
+  parent.state:
+    type: state
+    description: (29) STATE
+    used_by:
+    - us_oh_nbs
+  parent.zip:
+    type: postcode
+    description: (30) ZIP
+    used_by:
+    - us_oh_nbs
+  pcp.address_street:
+    type: text
+    description: (35) ADDRESS
+    used_by:
+    - us_oh_nbs
+  pcp.city:
+    type: text
+    description: (36) CITY
+    used_by:
+    - us_oh_nbs
+  pcp.fax:
+    type: phone
+    description: (40) FAX
+    used_by:
+    - us_oh_nbs
+  pcp.first_name:
+    type: name
+    description: (33) FIRST NAME
+    used_by:
+    - us_oh_nbs
+  pcp.last_name:
+    type: name
+    description: (32) LAST NAME
+    used_by:
+    - us_oh_nbs
+  pcp.phone:
+    type: phone
+    description: (39) PHONE
+    used_by:
+    - us_oh_nbs
+  pcp.practice_name:
+    type: text
+    description: (34) MEDICAL PRACTICE NAME
+    used_by:
+    - us_oh_nbs
+  pcp.provider_id:
+    type: id
+    description: (33) small numeric boxes at the right end of line 33
+    used_by:
+    - us_oh_nbs
+  pcp.state:
+    type: state
+    description: (37) STATE
+    used_by:
+    - us_oh_nbs
+  pcp.zip:
+    type: postcode
+    description: (38) ZIP
+    used_by:
+    - us_oh_nbs
+  physician.followup_name:
+    type: name
+    description: Name of Physician following baby post-discharge
+    used_by:
+    - us_ne_care
+  physician.followup_phone:
+    type: phone
+    description: Post-discharge Physician's Phone
+    used_by:
+    - us_ne_care
+  physician.ordering_name:
+    type: name
+    description: Name of Ordering Physician
+    used_by:
+    - us_ne_care
+  physician.ordering_phone:
+    type: phone
+    description: Ordering Physician's Phone
+    used_by:
+    - us_ne_care
+  remarks:
+    type: text
+    description: Sonstiges (positive Familienanamnese, Protein in PE, Screening verweigert,
+      Nummer der Erstscreeningkarte, Namen der Medikamente)
+    used_by:
+    - de_hd_nbs
+  specimen.card_type:
+    type: choice
+    description: 'PFLICHTFELDER: Erstkarte / Folgekarte'
+    used_by:
+    - de_hd_nbs
+    options:
+    - first
+    - follow_up
+  specimen.collection_date:
+    type: date
+    description: DATA DE COLETA
+    used_by:
+    - br_hmipv
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  specimen.collection_site_code:
+    type: id
+    description: CÓDIGO DO POSTO
+    used_by:
+    - br_hmipv
+  specimen.collection_site_name:
+    type: text
+    description: NOME DO POSTO
+    used_by:
+    - br_hmipv
+  specimen.collection_time:
+    type: time
+    description: Probenentnahmezeit (Uhr)
+    used_by:
+    - de_hd_nbs
+    - us_ne_care
+    - us_oh_nbs
+  specimen.collector_initials:
+    type: text
+    description: Collector's initials
+    used_by:
+    - us_ne_care
+    - us_oh_nbs
+  specimen.krabbe_refused:
+    type: choice
+    description: (45) DID PARENT REFUSE KRABBE SCREENING?
+    used_by:
+    - us_oh_nbs
+    options:
+    - 'yes'
+    - 'no'
+  specimen.source:
+    type: choice
+    description: (48) SOURCE OF SPECIMEN
+    used_by:
+    - us_oh_nbs
+    options:
+    - heel_stick
+    - line_draw
+    - unknown
+  specimen.submitting_facility:
+    type: text
+    description: (47) submitting FACILITY
+    used_by:
+    - us_oh_nbs
+  specimen.type:
+    type: choice
+    description: Is this specimen
+    used_by:
+    - us_ne_care
+    - us_oh_nbs
+    options:
+    - initial
+    - other_repeat
+    - repeat
+    - repeat_28d_discharge
+    - repeat_48_72h
+    - unknown
+  submitter.city:
+    type: text
+    description: City (submitter)
+    used_by:
+    - us_ne_care
+  submitter.name:
+    type: text
+    description: Name of Submitter / Facility
+    used_by:
+    - us_ne_care
+  submitter.state:
+    type: state
+    description: State (if other than NE)
+    used_by:
+    - us_ne_care

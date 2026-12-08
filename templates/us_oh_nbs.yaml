@@ -1,0 +1,150 @@
+id: us_oh_nbs
+version: 1
+name: Ohio Department of Health Newborn Screen
+country: US
+locale: en-US
+date_format: MMDDYY
+phone_country: US
+description: Ohio NBS card with numbered fields (1)-(51). Values are written one character per red comb box.
+layout_notes:
+  - "Fields are numbered (1) to (51); use the numbers to find each field."
+  - "Handwritten values are written one character per red box. Faint red printed placeholder words inside the boxes (e.g. 'LAST NAME', 'FIRST NAME', 'ADDRESS', 'CITY', '#') are NOT values."
+  - "Dates are 6 digits MMDDYY in boxes (e.g. 050526 = May 5, 2026). Times are 4 digits military HHMM."
+  - "Options are selected by filling/darkening the bubble."
+  - "If a digit is overwritten with another digit, the final digit counts."
+mark_semantics: [fill, x, tick]
+identify:
+  anchors: ["OHIO DEPT OF HEALTH NEWBORN SCREEN", "BABY'S INFORMATION", "PARENT/GUARDIAN'S INFORMATION"]
+  serial_regex: "^\\d{8}$"
+reference_image: null
+dropout_colors:
+  - {name: red_boxes, h: [160, 12], s_min: 50, v_min: 90}
+fields:
+  - {key: form.serial_number, label: "SN (printed, next to the left barcode)", type: id, style: printed, regex: "^\\d{8}$", required: true}
+  - {key: baby.last_name, label: "(1) LAST NAME", type: name, section: "BABY'S INFORMATION", style: comb, required: true}
+  - {key: baby.first_name, label: "(2) FIRST NAME", type: name, section: "BABY'S INFORMATION", style: comb}
+  - {key: baby.alias, label: "(3) ALIAS", type: name, section: "BABY'S INFORMATION", style: comb}
+  - {key: baby.medical_record_number, label: "(4) medical record # (boxes ending with #)", type: id, section: "BABY'S INFORMATION", style: comb}
+  - key: baby.sex
+    label: "(5) SEX"
+    type: choice
+    options: [{value: female, label: FEMALE}, {value: male, label: MALE}, {value: ambiguous, label: AMBIGUOUS}, {value: unknown, label: UNKNOWN}]
+  - {key: baby.gestational_age_weeks, label: "(6) GEST (WK)", type: integer, range: [20, 45], style: comb, hint: "Digits may be overwritten; give the final number."}
+  - {key: baby.birth_date, label: "(7) BIRTH DATE", type: date, style: comb, required: true}
+  - {key: baby.birth_time, label: "(8) BIRTH TIME (MILITARY 24 HR)", type: time, style: comb}
+  - {key: baby.current_weight_g, label: "(9) CURRENT WEIGHT - GRAM boxes", type: integer, range: [300, 6500], style: comb}
+  - {key: baby.current_weight_lb, label: "(9) CURRENT WEIGHT - LB boxes", type: integer, range: [0, 15], style: comb}
+  - {key: baby.current_weight_oz, label: "(9) CURRENT WEIGHT - OZ boxes", type: integer, range: [0, 16], style: comb}
+  - key: baby.birth_order
+    label: "(10) ORDER IF MULTIPLE BIRTH"
+    type: choice
+    options: [{value: a, label: A}, {value: b, label: B}, {value: c, label: C}, {value: other, label: OTHER}]
+  - key: baby.race
+    label: "(11) BABY'S RACE (MARK ALL THAT APPLY)"
+    type: multi_choice
+    options:
+      - {value: white, label: WHITE}
+      - {value: black, label: BLACK}
+      - {value: asian, label: ASIAN}
+      - {value: pacific_islander, label: PACIFIC ISLANDER}
+      - {value: native_american_alaskan, label: NATIVE AMERICAN / ALASKAN}
+      - {value: other, label: OTHER}
+  - key: baby.hispanic
+    label: "(12) IS BABY OF HISPANIC / LATINO ETHNICITY?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - key: baby.amish
+    label: "(13) IS BABY OF AMISH / MENNONITE ANCESTRY?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - key: baby.feeding
+    label: "(14) FEEDING TYPES WITHIN 3 HRS OF COLLECTION"
+    type: multi_choice
+    options:
+      - {value: breast, label: BREAST}
+      - {value: lactose_formula, label: LACTOSE FORMULA}
+      - {value: non_lactose_formula, label: NON-LACTOSE FORMULA}
+      - {value: npo, label: NPO}
+      - {value: tpn, label: TPN}
+      - {value: other, label: OTHER}
+  - key: baby.intensive_care
+    label: "(15) DOES THE BABY REQUIRE INTENSIVE OR SPECIAL MEDICAL CARE?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - key: baby.transfer_pending
+    label: "(16) IS A TRANSFER TO ANOTHER FACILITY PENDING?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - {key: baby.receiving_facility, label: "(17) RECEIVING FACILITY", type: text}
+  - key: baby.diagnoses
+    label: "(18) BABY HAS BEEN DIAGNOSED WITH"
+    type: multi_choice
+    options:
+      - {value: ambiguous_genitalia, label: AMBIGUOUS EXTERNAL GENITALIA}
+      - {value: meconium_ileus, label: MECONIUM ILEUS}
+      - {value: gastroschisis, label: GASTROSCHISIS}
+      - {value: in_utero_cftr_modulators, label: IN UTERO EXPOSURE TO CFTR MODULATORS}
+      - {value: bowel_atresia, label: BOWEL ATRESIA}
+      - {value: none, label: NONE OF THESE}
+  - key: baby.transfused
+    label: "(19) HAS BABY RECEIVED RED BLOOD CELL PRODUCTS IN THE PAST 30 DAYS, INCLUDING IN UTERO TRANSFUSIONS?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - {key: baby.last_transfusion_date, label: "(20) DATE OF LAST TRANSFUSION", type: date, style: comb}
+  - {key: baby.last_transfusion_time, label: "(21) TRANSFUSION TIME (MILITARY 24 HR)", type: time, style: comb}
+  - key: parent.mother_surrendering_custody
+    label: "(22) IS BIRTH MOTHER SURRENDERING CUSTODY OF BABY?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}, {value: unknown, label: UNKNOWN}]
+  - key: parent.relationship
+    label: "(23) INFORMATION PROVIDED IS FOR"
+    type: choice
+    options:
+      - {value: birth_mother, label: BIRTH MOTHER}
+      - {value: father, label: FATHER}
+      - {value: adoptive_parent, label: ADOPTIVE PARENT}
+      - {value: guardian, label: GUARDIAN}
+      - {value: other, label: OTHER}
+  - {key: parent.last_name, label: "(24) LAST NAME", type: name, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
+  - {key: parent.first_name, label: "(25) FIRST NAME", type: name, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
+  - {key: parent.address_street, label: "(26) ADDRESS", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
+  - {key: parent.city, label: "(27) CITY", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
+  - {key: parent.county, label: "(28) COUNTY", type: text, section: "PARENT/GUARDIAN'S INFORMATION", style: comb}
+  - {key: parent.state, label: "(29) STATE", type: state, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_state], style: comb}
+  - {key: parent.zip, label: "(30) ZIP", type: postcode, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_zip], style: comb}
+  - {key: parent.phone, label: "(31) PHONE", type: phone, section: "PARENT/GUARDIAN'S INFORMATION", validators: [us_phone], style: comb}
+  - {key: pcp.last_name, label: "(32) LAST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.first_name, label: "(33) FIRST NAME", type: name, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.provider_id, label: "(33) small numeric boxes at the right end of line 33", type: id, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.practice_name, label: "(34) MEDICAL PRACTICE NAME", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.address_street, label: "(35) ADDRESS", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.city, label: "(36) CITY", type: text, section: "PRIMARY MEDICAL CARE PROVIDER", style: comb}
+  - {key: pcp.state, label: "(37) STATE", type: state, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_state], style: comb}
+  - {key: pcp.zip, label: "(38) ZIP", type: postcode, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_zip], style: comb}
+  - {key: pcp.phone, label: "(39) PHONE", type: phone, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_phone], style: comb}
+  - {key: pcp.fax, label: "(40) FAX", type: phone, section: "PRIMARY MEDICAL CARE PROVIDER", validators: [us_phone], style: comb}
+  - key: birth.outside_hospital
+    label: "(41) WAS BABY BORN AT HOME OR OUTSIDE OF A HOSPITAL/CERTIFIED BIRTHING CENTER?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - {key: birth.facility_name, label: "(42) birth facility name", type: text, section: "BIRTH LOCATION", style: comb}
+  - {key: birth.attendant_last_name, label: "(43) attending LAST NAME", type: name, section: "BIRTH LOCATION", style: comb}
+  - {key: birth.attendant_first_name, label: "(44) attending FIRST NAME", type: name, section: "BIRTH LOCATION", style: comb}
+  - key: specimen.krabbe_refused
+    label: "(45) DID PARENT REFUSE KRABBE SCREENING?"
+    type: choice
+    options: [{value: "yes", label: "YES"}, {value: "no", label: "NO"}]
+  - key: specimen.type
+    label: "(46) SPECIMEN TYPE"
+    type: choice
+    options: [{value: initial, label: INITIAL}, {value: repeat, label: REPEAT}, {value: unknown, label: UNKNOWN}]
+  - {key: specimen.submitting_facility, label: "(47) submitting FACILITY", type: text, section: "SPECIMEN COLLECTION", style: comb}
+  - key: specimen.source
+    label: "(48) SOURCE OF SPECIMEN"
+    type: choice
+    options: [{value: heel_stick, label: HEEL STICK}, {value: line_draw, label: LINE DRAW}, {value: unknown, label: UNKNOWN}]
+  - {key: specimen.collector_initials, label: "(49) COLLECTOR'S INITIALS", type: text}
+  - {key: specimen.collection_date, label: "(50) DATE COLLECTED", type: date, style: comb, required: true}
+  - {key: specimen.collection_time, label: "(51) TIME COLLECTED (MILITARY 24 HR)", type: time, style: comb}
+rules:
+  - specimen.collection_date >= baby.birth_date

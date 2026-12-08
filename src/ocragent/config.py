@@ -1,0 +1,106 @@
+"""Settings loading (YAML + local override + env)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+import yaml
+from pydantic import BaseModel, Field
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class OpenAISettings(BaseModel):
+    base_url: str = "http://localhost:11434/v1"
+    api_key: str = "local"
+    timeout_s: float = 600
+
+
+class ModelSettings(BaseModel):
+    primary: str = "mlx-community/Qwen3-VL-8B-Instruct-8bit"
+    escalation: Optional[str] = None
+    ocr: Optional[str] = None
+    ocr_prompt: str = "OCR:"
+
+
+class ReadingSettings(BaseModel):
+    page_votes: int = 3
+    crop_votes: int = 2
+    sample_temperature: float = 0.4
+    max_tokens_page: int = 4096
+    max_tokens_crop: int = 128
+    max_page_side: int = 2048
+    crop_padding: float = 0.25
+    grounding_coords: Literal["rel1000", "abs"] = "rel1000"
+
+
+class DecisionSettings(BaseModel):
+    verified_min_share: float = 0.75
+    verified_min_families: int = 2
+    strict_checksums: bool = True
+
+
+class AdjudicatorSettings(BaseModel):
+    strategy: Literal["ladder", "react"] = "ladder"
+    max_steps: int = 4
+
+
+class RegistrationSettings(BaseModel):
+    min_inliers: int = 40
+    min_inlier_ratio: float = 0.25
+
+
+class OutputSettings(BaseModel):
+    text_case: Literal["preserve", "upper", "title"] = "preserve"
+    save_debug_crops: bool = False
+
+
+class PathSettings(BaseModel):
+    templates: str = "templates"
+    master_schema: str = "schema/master_schema.yaml"
+
+
+class Settings(BaseModel):
+    backend: Literal["mlx", "openai"] = "mlx"
+    openai: OpenAISettings = Field(default_factory=OpenAISettings)
+    models: ModelSettings = Field(default_factory=ModelSettings)
+    mode: Literal["fast", "accurate", "max"] = "max"
+    reading: ReadingSettings = Field(default_factory=ReadingSettings)
+    decision: DecisionSettings = Field(default_factory=DecisionSettings)
+    adjudicator: AdjudicatorSettings = Field(default_factory=AdjudicatorSettings)
+    registration: RegistrationSettings = Field(default_factory=RegistrationSettings)
+    output: OutputSettings = Field(default_factory=OutputSettings)
+    paths: PathSettings = Field(default_factory=PathSettings)
+
+    def resolve(self, rel: str) -> Path:
+        p = Path(rel)
+        return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_settings(path: str | Path | None = None, overrides: dict[str, Any] | None = None) -> Settings:
+    data: dict = {}
+    candidates = []
+    if path:
+        candidates.append(Path(path))
+    else:
+        candidates.append(PROJECT_ROOT / "config" / "settings.yaml")
+        if os.environ.get("OCRAGENT_SETTINGS"):
+            candidates.append(Path(os.environ["OCRAGENT_SETTINGS"]))
+        candidates.append(PROJECT_ROOT / "config" / "settings.local.yaml")
+    for c in candidates:
+        if c.exists():
+            data = _deep_merge(data, yaml.safe_load(c.read_text(encoding="utf-8")) or {})
+    if overrides:
+        data = _deep_merge(data, overrides)
+    return Settings.model_validate(data)

@@ -1,0 +1,62 @@
+# OCRAgent settings. Copy to config/settings.local.yaml to override locally
+# (that file is git-ignored). Env var OCRAGENT_SETTINGS can point to another file.
+
+# Backend for all VLM calls:
+#   mlx    -> in-process Apple Silicon inference via mlx-vlm (recommended on Mac)
+#   openai -> any OpenAI-compatible server: Ollama, LM Studio, vLLM, mlx_vlm.server
+backend: mlx
+
+openai:
+  base_url: http://localhost:11434/v1     # Ollama default
+  api_key: "local"
+  timeout_s: 600
+
+models:
+  # main reader (whole page + crops). 8-bit is a good quality/speed trade-off on 64 GB.
+  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
+  # escalation reader / adjudicator for disagreements (set to null to disable)
+  escalation: mlx-community/Qwen3-VL-32B-Instruct-4bit
+  # independent OCR specialist for text crops (set to null to disable)
+  ocr: mlx-community/PaddleOCR-VL-8bit
+  # prompt PaddleOCR-VL expects
+  ocr_prompt: "OCR:"
+
+# Ollama example (Windows/Linux smoke tests):
+# backend: openai
+# models: {primary: "qwen3-vl:8b", escalation: null, ocr: null}
+
+# fast     : 1 page read, no crops
+# accurate : 3 page reads + crop verification of disagreeing fields
+# max      : 3 page reads + crop verification of EVERY non-empty field + escalation
+mode: max
+
+reading:
+  page_votes: 3               # whole-page reads (1st at temperature 0, rest sampled)
+  crop_votes: 2
+  sample_temperature: 0.4
+  max_tokens_page: 4096
+  max_tokens_crop: 128
+  max_page_side: 2048         # resize long side before sending the full page
+  crop_padding: 0.25          # relative padding around located/ROI boxes
+  grounding_coords: rel1000   # Qwen3-VL emits bboxes in 0..1000 relative coords
+
+decision:
+  verified_min_share: 0.75    # weighted vote share of the winner
+  verified_min_families: 2    # independent reader families that must agree
+  strict_checksums: true      # failed CPF/CNS checksum => low_confidence
+
+adjudicator:
+  strategy: ladder            # ladder (deterministic) | react (agentic, experimental)
+  max_steps: 4
+
+registration:
+  min_inliers: 40
+  min_inlier_ratio: 0.25
+
+output:
+  text_case: preserve         # preserve | upper | title
+  save_debug_crops: false
+
+paths:
+  templates: templates
+  master_schema: schema/master_schema.yaml

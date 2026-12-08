@@ -1,0 +1,33 @@
+# --- Patient data: NEVER commit -------------------------------------------
+data/
+dataset/
+groundtruth/
+outputs/
+runs/
+assets/            # template reference images (scans of real forms)
+*.jpeg
+*.jpg
+*.png
+*.tif
+*.tiff
+*.pdf
+*.heic
+!docs/**/*.png
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.uv/
+uv.lock.bak
+
+# --- Local config -------------------------------------------------------------
+config/settings.local.yaml
+.env
+.DS_Store
+.idea/
+.vscode/

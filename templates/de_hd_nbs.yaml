@@ -1,0 +1,67 @@
+id: de_hd_nbs
+version: 1
+name: Neugeborenenscreening Heidelberg - Screeningkarte
+country: DE
+locale: de-DE
+date_format: DD.MM.YY
+phone_country: DE
+description: Heidelberg newborn screening filter-paper card. Pink frames with a printed label at the top and pink
+  comb boxes underneath for the handwritten value.
+layout_notes:
+  - "Each pink frame has its printed label at the top-left; the handwritten value is in the pink comb boxes below it, one character per box."
+  - "There are two name blocks: 'Neugeborenes' (newborn, left) and 'Mutter' (mother, right), each with Nachname and Vorname."
+  - "Dates are DD.MM.YY (the dots are printed). Times are HH:MM (the colon is printed) followed by 'Uhr'."
+  - "Checkboxes are marked with an X."
+  - "The card number (e.g. HD 24010953) is printed at the top and vertically on the left."
+mark_semantics: [x, tick, fill]
+identify:
+  anchors: ["NEUGEBORENENSCREENING HEIDELBERG", "Kostenträger", "PFLICHTFELDER", "Probenentnahmedatum"]
+  serial_regex: "^HD\\d{8}$"
+reference_image: null
+dropout_colors:
+  - {name: pink_frames, h: [150, 12], s_min: 45, v_min: 120}
+fields:
+  - {key: form.serial_number, label: "Card number printed at top (HD ########)", type: id, style: printed, regex: "^HD\\d{8}$", required: true}
+  - key: billing.payer
+    label: "Kostenträger"
+    type: choice
+    options:
+      - {value: private, label: Privat}
+      - {value: sender, label: Einsender}
+      - {value: health_insurance, label: Krankenkasse}
+      - {value: self_pay, label: Selbstzahler}
+  - {key: baby.birth_register_number, label: "Geburtenbuchnr. oder klinikinterne Kennziffer", type: id, style: comb}
+  - {key: baby.last_name, label: "Neugeborenes - Nachname", type: name, section: Neugeborenes, style: comb, required: true}
+  - {key: baby.first_name, label: "Neugeborenes - Vorname", type: name, section: Neugeborenes, style: comb}
+  - {key: mother.last_name, label: "Mutter - Nachname", type: name, section: Mutter, style: comb}
+  - {key: mother.first_name, label: "Mutter - Vorname", type: name, section: Mutter, style: comb}
+  - {key: baby.birth_date, label: "Geburtstag", type: date, style: comb, required: true}
+  - {key: baby.birth_time, label: "Geburtszeit (Uhr)", type: time, style: comb}
+  - {key: specimen.collection_date, label: "Probenentnahmedatum", type: date, style: comb, required: true}
+  - {key: specimen.collection_time, label: "Probenentnahmezeit (Uhr)", type: time, style: comb}
+  - {key: mother.address_street, label: "Adresse", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü exactly."}
+  - {key: mother.zip, label: "PLZ", type: postcode, section: Mutter, style: comb, validators: [de_plz]}
+  - {key: mother.city, label: "Ort", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü exactly."}
+  - {key: mother.phone, label: "Telefonnummer der Mutter mit Vorwahl", type: phone, section: Mutter, style: comb, validators: [de_phone]}
+  - {key: baby.transfusion, label: "Transfusion (checkbox)", type: checkbox}
+  - {key: baby.last_transfusion_date, label: "Transfusion am:", type: date}
+  - {key: baby.parenteral_nutrition, label: "Parent. Ernährung (PE) (checkbox)", type: checkbox}
+  - {key: baby.medication, label: "Medikamente (checkbox)", type: checkbox}
+  - {key: baby.birth_weight_g, label: "Geburtsgewicht (g)", type: integer, range: [300, 6500], style: comb}
+  - key: baby.sex
+    label: "Geschlecht"
+    type: choice
+    options: [{value: male, label: M}, {value: female, label: W}]
+  - {key: baby.multiple_birth, label: "Mehrling - ja (checkbox)", type: checkbox}
+  - {key: baby.gestational_age_weeks, label: "Gestationsalter (SSW)", type: integer, range: [20, 45], style: comb}
+  - {key: baby.nationality, label: "Nationalität (Angabe freiwillig): circled D or text after 'oder'", type: text}
+  - {key: remarks, label: "Sonstiges (positive Familienanamnese, Protein in PE, Screening verweigert, Nummer der Erstscreeningkarte, Namen der Medikamente)", type: text}
+  - key: specimen.card_type
+    label: "PFLICHTFELDER: Erstkarte / Folgekarte"
+    type: choice
+    options: [{value: first, label: Erstkarte}, {value: follow_up, label: Folgekarte}]
+  - {key: consent.full_ngs_tracking, label: "Einwilligung gesamtes NGS + Tracking (checkbox)", type: checkbox}
+  - {key: consent.refusal_partial, label: "Ablehnung folgender Teilaspekte (checkbox)", type: checkbox}
+  - {key: baby.hearing_screening_done, label: "Hörscreening durchgeführt (checkbox)", type: checkbox}
+rules:
+  - specimen.collection_date >= baby.birth_date

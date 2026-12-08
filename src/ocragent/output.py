@@ -19,6 +19,7 @@ class FieldResult(BaseModel):
     label: str
     type: str
     value: Any = None                      # normalised (ISO dates, HH:MM, digits for phones...)
+    native_value: Any = None               # value in the form's native language/format (printed option label / raw text)
     raw: Any = None                        # as written (winning reading)
     status: Status = "low_confidence"
     confidence: float = 0.0                # heuristic score until calibrated on labelled data
@@ -44,7 +45,8 @@ class FormResult(BaseModel):
     template: Optional[TemplateInfo] = None
     orientation_deg: int = 0
     registered: bool = False
-    data: dict[str, Any] = Field(default_factory=dict)          # flat key -> value for data entry
+    data: dict[str, Any] = Field(default_factory=dict)          # canonical key -> normalised value
+    native_data: dict[str, Any] = Field(default_factory=dict)   # native printed label -> native value
     low_confidence_fields: list[str] = Field(default_factory=list)
     fields: dict[str, FieldResult] = Field(default_factory=dict)
     rule_violations: list[dict] = Field(default_factory=list)

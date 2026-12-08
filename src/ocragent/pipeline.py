@@ -26,6 +26,46 @@ from .vision.marks import read_marks
 log = logging.getLogger(__name__)
 
 
+_BOOL_LOCALE = {
+    "de": ("Ja", "Nein"),
+    "pt": ("Sim", "Não"),
+    "es": ("Sí", "No"),
+    "fr": ("Oui", "Non"),
+    "en": ("Yes", "No"),
+}
+
+
+def native_value_for(r: FieldResult, f: FieldSpec, t: Template) -> Any:
+    """Format a reconciled field's value in the form's native language & printed option labels."""
+    if r.value is None:
+        return None
+    if f.type == FieldType.choice:
+        lbl = {o.value: o.label for o in f.options}
+        return lbl.get(r.value, r.value)
+    if f.type == FieldType.multi_choice and isinstance(r.value, list):
+        lbl = {o.value: o.label for o in f.options}
+        return [lbl.get(v, v) for v in r.value]
+    if f.type == FieldType.checkbox and isinstance(r.value, bool):
+        lang = (t.locale or "en").split("-", 1)[0].lower()
+        yes_s, no_s = _BOOL_LOCALE.get(lang, ("Yes", "No"))
+        return yes_s if r.value else no_s
+    # Dates, times, phones, text, names, numbers: preserve native as-written text when available
+    return r.raw if r.raw not in (None, "") else r.value
+
+
+def build_native_data(fields: list[FieldSpec], results: dict[str, FieldResult], t: Template) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for f in fields:
+        r = results[f.key]
+        nv = native_value_for(r, f, t)
+        r.native_value = nv
+        nkey = f.label
+        if nkey in out:
+            nkey = f"{f.section} - {f.label}" if f.section else f"{f.label} ({f.key})"
+        out[nkey] = nv
+    return out
+
+
 class Pipeline:
     def __init__(self, settings: Settings, models: ModelSet | None = None, registry: TemplateRegistry | None = None):
         self.s = settings
@@ -156,6 +196,7 @@ class Pipeline:
                 results[k].flags.append(f"rule:{v['rule']}")
                 results[k].status = "low_confidence"
 
+        native_data = build_native_data(fields, results, t)
         low = [k for k, r in results.items() if r.status == "low_confidence"]
         timings["total"] = time.time() - t0
         return FormResult(
@@ -166,6 +207,7 @@ class Pipeline:
             orientation_deg=ident.registration.rotation if registered else ident.rotation_ccw,
             registered=registered,
             data={k: r.value for k, r in results.items()},
+            native_data=native_data,
             low_confidence_fields=low,
             fields=results,
             rule_violations=violations,
@@ -191,6 +233,7 @@ class Pipeline:
         return FormResult(file=pg.source, page=pg.page_no, status="unknown_template",
                           orientation_deg=ident.rotation_ccw,
                           data={f.label: f.value for f in fields.values()},
+                          native_data={f.label: f.value for f in fields.values()},
                           low_confidence_fields=list(fields), fields=fields,
                           meta=self._meta(timings) | {"title_text": ident.title_text})
 

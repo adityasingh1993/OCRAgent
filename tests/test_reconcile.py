@@ -61,3 +61,33 @@ def test_valid_candidate_beats_higher_weight_invalid_crop():
     f = FieldSpec(key="d", label="Birth", type=FieldType.date)
     r = reconcile(f, [C("page", "03/22/25", 1.0), C("crop", "03/22", 1.5)], T, S)
     assert r.value == "2025-03-22" and r.status == "low_confidence"
+
+
+def test_native_data_preserves_native_labels_and_options():
+    from ocragent.pipeline import build_native_data
+
+    t_br = Template(
+        id="br", name="BR", country="BR", locale="pt-BR", date_format="DD/MM/YY",
+        fields=[
+            FieldSpec(key="baby.race", label="RAÇA/COR", type=FieldType.choice,
+                      options=[Option(value="black", label="PRETA"), Option(value="white", label="BRANCA")]),
+            FieldSpec(key="baby.feeding", label="ALIMENTAÇÃO", type=FieldType.multi_choice,
+                      options=[Option(value="breast_milk", label="LEITE MATERNO"), Option(value="other", label="OUTROS")]),
+            FieldSpec(key="baby.birth_date", label="DATA DE NASCIMENTO", type=FieldType.date),
+            FieldSpec(key="consent.ok", label="Autorização", type=FieldType.checkbox),
+        ],
+    )
+    res = {
+        "baby.race": reconcile(t_br.fields[0], [C("page", "black"), C("marks", "black")], t_br, S),
+        "baby.feeding": reconcile(t_br.fields[1], [C("page", ["breast_milk"]), C("marks", ["breast_milk"])], t_br, S),
+        "baby.birth_date": reconcile(t_br.fields[2], [C("page", "03/08/2026"), C("crop", "03/08/2026")], t_br, S),
+        "consent.ok": reconcile(t_br.fields[3], [C("page", True), C("marks", True)], t_br, S),
+    }
+    native = build_native_data(t_br.fields, res, t_br)
+    assert native == {
+        "RAÇA/COR": "PRETA",
+        "ALIMENTAÇÃO": ["LEITE MATERNO"],
+        "DATA DE NASCIMENTO": "03/08/2026",
+        "Autorização": "Sim",
+    }
+    assert res["baby.race"].native_value == "PRETA"

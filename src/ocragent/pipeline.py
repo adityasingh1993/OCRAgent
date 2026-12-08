@@ -132,7 +132,7 @@ class Pipeline:
                         val: Any = mr.selected if f.type == FieldType.multi_choice else (mr.selected[0] if mr.selected else None)
                         if f.type == FieldType.checkbox:
                             val = mr.selected == ["true"]
-                        w = (1.15 if mr.confident else 0.55) if mr.method == "cnn" else (0.8 if mr.confident else 0.3)
+                        w = (0.85 if mr.confident else 0.45) if mr.method == "cnn" else (0.75 if mr.confident else 0.3)
                         cands[f.key].append(Candidate(f"marks:{mr.method}", "marks", val, weight=w,
                                                       meta={"scores": mr.scores, "probs": mr.class_probs}))
                 elif f.roi and f.style != "printed":

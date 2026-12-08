@@ -126,7 +126,16 @@ def read_marks(page: Image.Image, field_spec: FieldSpec, dropout: list[DropoutCo
         probs = classify_patch(page, o.roi, dropout, onnx_path)
         assert probs is not None
         cprobs[o.value] = {k: round(v, 4) for k, v in probs.items()}
-        scores[o.value] = round(sum(probs[c] for c in active), 4)
+        sc = sum(probs[c] for c in active)
+        # On coloured empty-interior boxes/bubbles (e.g. Ohio red bubbles, Heidelberg pink boxes),
+        # a single light diagonal slash `/` inside the bubble leaves clear dark ink after colour
+        # dropout even if the CNN expects a full X or solid fill.
+        if dropout and "strikethrough" not in (mark_semantics or []):
+            inner = apply_dropout(crop_norm(page, o.roi, pad=0.0), dropout)
+            ir = ink_ratio(inner, border=0.18)
+            if ir >= 0.12:
+                sc = max(sc, min(0.98, 0.55 + ir * 1.5))
+        scores[o.value] = round(sc, 4)
 
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     if field_spec.type == FieldType.multi_choice:

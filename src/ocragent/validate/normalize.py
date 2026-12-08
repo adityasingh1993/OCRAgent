@@ -124,28 +124,31 @@ def normalize(value: Any, field: FieldSpec, template: Template, text_case: str =
         if s in _FALSE:
             return False, None
         return None, f"not a checkbox value: {value!r}"
-    if is_null(value):
-        return None, None
     if t == FieldType.multi_choice:
         items = value if isinstance(value, (list, tuple)) else re.split(r"[,;|]", str(value))
         out, bad = [], []
         for it in items:
-            if is_null(it):
-                continue
             m = match_option(it, field)
-            (out.append(m) if m else bad.append(str(it)))
+            if m:
+                out.append(m)
+            elif not is_null(it):
+                bad.append(str(it))
         out = sorted(set(out), key=field.option_values.index)
         return (out or None), (f"unknown option(s) {bad}" if bad else None)
     if t == FieldType.choice:
         if isinstance(value, (list, tuple)):
-            vals = [v for v in value if not is_null(v)]
+            vals = [v for v in value if match_option(v, field) or not is_null(v)]
             if len(vals) > 1:
                 return None, f"multiple options marked {vals}"
             if not vals:
                 return None, None
             value = vals[0]
         m = match_option(value, field)
-        return (m, None) if m else (None, f"unknown option {value!r}")
+        if m:
+            return m, None
+        return (None, None) if is_null(value) else (None, f"unknown option {value!r}")
+    if is_null(value):
+        return None, None
 
     s = re.sub(r"\s+", " ", str(value)).strip()
     if t == FieldType.date:

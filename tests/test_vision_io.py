@@ -61,3 +61,4 @@ def test_templates_load():
 def test_parse_json_loose():
     assert parse_json_loose('```json\n{"a": 1,}\n```') == {"a": 1}
     assert parse_json_loose('Sure! {"v": "x", "c": false} hope it helps') == {"v": "x", "c": False}
+    assert parse_json_loose('<think>Let me check {"wrong": 0}</think>\n{"a": 2}') == {"a": 2}

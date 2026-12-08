@@ -39,7 +39,7 @@ fields:
   - {key: baby.birth_time, label: "Geburtszeit (Uhr)", type: time, style: comb}
   - {key: specimen.collection_date, label: "Probenentnahmedatum", type: date, style: comb, required: true}
   - {key: specimen.collection_time, label: "Probenentnahmezeit (Uhr)", type: time, style: comb}
-  - {key: mother.address_street, label: "Adresse", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü exactly."}
+  - {key: mother.address_street, label: "Adresse", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü, ẞ. In street names ending in STRAßE/straße, do not confuse handwritten ß with B."}
   - {key: mother.zip, label: "PLZ", type: postcode, section: Mutter, style: comb, validators: [de_plz]}
   - {key: mother.city, label: "Ort", type: text, section: Mutter, style: comb, hint: "Keep German characters such as ß, ä, ö, ü exactly."}
   - {key: mother.phone, label: "Telefonnummer der Mutter mit Vorwahl", type: phone, section: Mutter, style: comb, validators: [de_phone]}
@@ -54,7 +54,7 @@ fields:
     options: [{value: male, label: M}, {value: female, label: W}]
   - {key: baby.multiple_birth, label: "Mehrling - ja (checkbox)", type: checkbox}
   - {key: baby.gestational_age_weeks, label: "Gestationsalter (SSW)", type: integer, range: [20, 45], style: comb}
-  - {key: baby.nationality, label: "Nationalität (Angabe freiwillig): circled D or text after 'oder'", type: text}
+  - {key: baby.nationality, label: "Nationalität (Angabe freiwillig)", type: text, hint: "Note: the black oval around 'D' is PRE-PRINTED on every blank card. Return null unless 'D' is additionally marked/crossed by hand or text is handwritten after 'oder'."}
   - {key: remarks, label: "Sonstiges (positive Familienanamnese, Protein in PE, Screening verweigert, Nummer der Erstscreeningkarte, Namen der Medikamente)", type: text}
   - key: specimen.card_type
     label: "PFLICHTFELDER: Erstkarte / Folgekarte"

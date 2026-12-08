@@ -41,13 +41,24 @@ class VLM(ABC):
 
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
+_THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+
+
+def strip_thinking(text: str) -> str:
+    """Remove `<think>...</think>` blocks emitted by reasoning VLMs."""
+    if not text:
+        return ""
+    t = _THINK.sub("", text)
+    if "</think>" in t:  # opening tag omitted by chat template
+        t = t.split("</think>", 1)[1]
+    return t.strip()
 
 
 def parse_json_loose(text: str) -> Any:
-    """Parse JSON from model output, tolerating code fences, prose and trailing commas."""
+    """Parse JSON from model output, tolerating thinking blocks, code fences, prose and trailing commas."""
     if text is None:
         raise ValueError("empty output")
-    t = text.strip()
+    t = strip_thinking(text)
     m = _FENCE.search(t)
     if m:
         t = m.group(1).strip()

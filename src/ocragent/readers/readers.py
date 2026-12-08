@@ -115,7 +115,7 @@ def locate_field(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, coords:
     """Ask the VLM for the field's value box. Returns normalised [x0,y0,x1,y1] or None."""
     img = resize_max(page, max_side)
     try:
-        d = vlm.generate_json(prompts.locate_prompt(t, f, coords), [img], prompts.SYSTEM, max_tokens=64)
+        d = vlm.generate_json(prompts.locate_prompt(t, f, coords), [img], prompts.SYSTEM, max_tokens=512)
     except Exception as e:
         log.warning("locate %s failed: %s", f.key, e)
         return None

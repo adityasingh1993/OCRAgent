@@ -78,7 +78,12 @@ def register(img: Image.Image, reference: Image.Image, min_inliers: int = 40, mi
         if mirror:
             cand = cand.transpose(Image.FLIP_LEFT_RIGHT)
         H, inl, ratio = _match(ref_kp, ref_des, cand, det, norm)
-        if H is not None and inl > best.inliers:
+        if H is None:
+            continue
+        S_chk = np.diag([1 / ref_s, 1 / ref_s, 1.0])
+        if not _sane(S_chk @ H, cand.size, reference.size):
+            continue
+        if inl > best.inliers:
             best = Registration(False, rot, inl, ratio, None, None)
             best_H = (H, cand)
     if best_H is None:
@@ -96,10 +101,19 @@ def register(img: Image.Image, reference: Image.Image, min_inliers: int = 40, mi
 
 
 def _sane(H: np.ndarray, src_size, dst_size) -> bool:
-    """Reject degenerate homographies (flips, extreme scaling)."""
+    """Reject degenerate homographies (flips, >35 deg residual rotation, extreme scaling)."""
     w, h = src_size
     pts = np.float32([[0, 0], [w, 0], [w, h], [0, h]]).reshape(-1, 1, 2)
     out = cv2.perspectiveTransform(pts, H).reshape(-1, 2)
     area = cv2.contourArea(out.astype(np.float32))
     ref_area = dst_size[0] * dst_size[1]
-    return cv2.isContourConvex(out.astype(np.float32)) and 0.2 * ref_area < area < 5 * ref_area
+    if not (cv2.isContourConvex(out.astype(np.float32)) and 0.2 * ref_area < area < 5 * ref_area):
+        return False
+    # Candidate is already pre-rotated by 0/90/180/270; H should only fix skew/perspective (<35 deg)
+    top_vec = out[1] - out[0]
+    left_vec = out[3] - out[0]
+    top_ang = abs(np.degrees(np.arctan2(top_vec[1], top_vec[0])))
+    left_ang = abs(np.degrees(np.arctan2(left_vec[0], left_vec[1])))
+    # Positive orientation (not mirrored): cross(top, left) > 0
+    cross = top_vec[0] * left_vec[1] - top_vec[1] * left_vec[0]
+    return top_ang <= 35.0 and left_ang <= 35.0 and cross > 0

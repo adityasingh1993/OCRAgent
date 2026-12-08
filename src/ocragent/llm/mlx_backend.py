@@ -12,7 +12,7 @@ from typing import Any
 
 from PIL import Image
 
-from .base import VLM
+from .base import VLM, strip_thinking
 
 _CACHE: dict[str, tuple[Any, Any, Any]] = {}
 _LOCK = threading.Lock()
@@ -69,4 +69,5 @@ class MLXVLM(VLM):
                 except OSError:
                     pass
         # mlx-vlm returns str (old) or GenerationResult with .text (new)
-        return getattr(out, "text", out) if not isinstance(out, str) else out
+        raw = getattr(out, "text", out) if not isinstance(out, str) else out
+        return strip_thinking(raw or "")

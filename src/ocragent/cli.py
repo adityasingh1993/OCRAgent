@@ -70,6 +70,7 @@ def eval_cmd(
     pred: Path = typer.Option(Path("outputs"), help="Directory with extraction JSON"),
     gt: Path = typer.Option(..., help="Directory with ground-truth JSON files"),
     report: Optional[Path] = typer.Option(None, help="Where to write eval_report.md + errors.csv"),
+    only_predicted: bool = typer.Option(False, help="Score only images present in --pred"),
     config: Optional[Path] = typer.Option(None),
 ):
     """Score extraction output against ground truth."""
@@ -78,7 +79,7 @@ def eval_cmd(
 
     s = load_settings(config)
     reg = TemplateRegistry(s.resolve(s.paths.templates), s.resolve("assets"))
-    rep = evaluate(pred, gt, reg)
+    rep = evaluate(pred, gt, reg, only_predicted=only_predicted)
     write_report(rep, report or pred)
     console.print(rep.to_markdown())
 
@@ -115,7 +116,10 @@ def template_check(config: Optional[Path] = typer.Option(None)):
                 console.print(f"[yellow]{t.id}: key '{f.key}' not in master schema[/yellow]")
                 bad += 1
             elif master[f.key].get("type") and master[f.key]["type"] != f.type.value:
-                console.print(f"[yellow]{t.id}: '{f.key}' type {f.type.value} != master {master[f.key]['type']}[/yellow]")
+                mtype = master[f.key]["type"]
+                if {mtype, f.type.value} <= {"choice", "multi_choice"}:
+                    continue
+                console.print(f"[yellow]{t.id}: '{f.key}' type {f.type.value} != master {mtype}[/yellow]")
                 bad += 1
     console.print(f"{len(reg)} templates, {bad} issue(s)")
     raise typer.Exit(1 if bad else 0)
@@ -211,7 +215,9 @@ def doctor(config: Optional[Path] = typer.Option(None), backend: Optional[str] =
     vlm = make_vlm(s.models.primary, s)
     img = Image.new("RGB", (200, 60), "white")
     try:
-        txt = vlm.generate("Reply with the single word OK.", [img], max_tokens=5)
+        txt = vlm.generate("Reply with the single word OK.", [img], max_tokens=256)
+        if not txt.strip():
+            raise RuntimeError("model returned empty text (check thinking budget or model tag)")
         console.print(f"[green]primary model {s.models.primary} responded: {txt!r}[/green]")
     except Exception as e:
         console.print(f"[red]primary model call failed: {e}[/red]")

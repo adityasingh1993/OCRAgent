@@ -28,8 +28,8 @@ class ReadingSettings(BaseModel):
     page_votes: int = 3
     crop_votes: int = 2
     sample_temperature: float = 0.4
-    max_tokens_page: int = 4096
-    max_tokens_crop: int = 128
+    max_tokens_page: int = 6144
+    max_tokens_crop: int = 512
     max_page_side: int = 2048
     crop_padding: float = 0.25
     grounding_coords: Literal["rel1000", "abs"] = "rel1000"

@@ -4,7 +4,7 @@ from __future__ import annotations
 import httpx
 from PIL import Image
 
-from .base import VLM, image_to_data_url
+from .base import VLM, image_to_data_url, strip_thinking
 
 
 class OpenAICompatVLM(VLM):
@@ -15,10 +15,11 @@ class OpenAICompatVLM(VLM):
         self.client = httpx.Client(timeout=timeout_s, headers={"Authorization": f"Bearer {api_key}"})
 
     def generate(self, prompt, images=None, system=None, max_tokens=512, temperature=0.0, json_mode=False) -> str:
+        text_prompt = f"{prompt}\n\nRespond with JSON only." if json_mode else prompt
         content: list[dict] = []
         for img in images or []:
             content.append({"type": "image_url", "image_url": {"url": image_to_data_url(img)}})
-        content.append({"type": "text", "text": prompt})
+        content.append({"type": "text", "text": text_prompt})
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
@@ -29,14 +30,13 @@ class OpenAICompatVLM(VLM):
             "max_tokens": max_tokens,
             "temperature": temperature,
         }
-        if json_mode:
-            body["response_format"] = {"type": "json_object"}
         r = self.client.post(f"{self.base_url}/chat/completions", json=body)
-        if r.status_code >= 400 and json_mode:
-            body.pop("response_format", None)  # some servers reject response_format
-            r = self.client.post(f"{self.base_url}/chat/completions", json=body)
         r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"] or ""
+        msg = r.json()["choices"][0]["message"]
+        out = strip_thinking(msg.get("content") or "")
+        if not out and msg.get("reasoning"):
+            out = strip_thinking(msg["reasoning"])
+        return out
 
     def ping(self) -> bool:
         try:

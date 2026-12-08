@@ -58,7 +58,7 @@ class EvalReport:
         return "\n".join(lines)
 
 
-def evaluate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry) -> EvalReport:
+def evaluate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, only_predicted: bool = False) -> EvalReport:
     rep = EvalReport()
     preds = {}
     for p in pred_dir.glob("*.json"):
@@ -73,6 +73,8 @@ def evaluate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry) -> EvalRe
         gt = json.loads(g.read_text(encoding="utf-8"))
         stem = g.stem
         pred = preds.get(stem)
+        if only_predicted and pred is None:
+            continue
         tid = gt["template"]
         t = registry.get(tid)
         rep.template_id_correct.add(bool(pred and pred.get("template") and pred["template"]["id"] == tid))

@@ -51,7 +51,7 @@ def identify(page: Image.Image, registry: TemplateRegistry, vlm: VLM, s: Setting
     # 2) VLM classification cross-checked with printed anchor text
     try:
         d = vlm.generate_json(prompts.identify_prompt(templates), [resize_max(page, 1280)], prompts.SYSTEM,
-                              max_tokens=200)
+                              max_tokens=1024)
     except Exception as e:
         log.warning("identify failed: %s", e)
         return Identification(None, "none", 0.0)
@@ -90,7 +90,7 @@ def _try_register(page: Image.Image, t: Template, registry: TemplateRegistry, s:
 def _vlm_rotation(page: Image.Image, templates: list[Template], vlm: VLM) -> int:
     try:
         d = vlm.generate_json(prompts.identify_prompt(templates), [resize_max(page, 1024)], prompts.SYSTEM,
-                              max_tokens=120)
+                              max_tokens=512)
         rot_cw = int(d.get("rotation", 0) or 0) % 360
         return (360 - rot_cw) % 360 if rot_cw in (90, 180, 270) else 0
     except Exception:

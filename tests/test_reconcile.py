@@ -55,3 +55,9 @@ def test_choice_dates_normalised():
     f = FieldSpec(key="d", label="Birth", type=FieldType.date)
     r = reconcile(f, [C("page", "3/22/25"), C("crop", "03/22/25")], T, S)
     assert r.value == "2025-03-22" and r.status == "verified"
+
+
+def test_valid_candidate_beats_higher_weight_invalid_crop():
+    f = FieldSpec(key="d", label="Birth", type=FieldType.date)
+    r = reconcile(f, [C("page", "03/22/25", 1.0), C("crop", "03/22", 1.5)], T, S)
+    assert r.value == "2025-03-22" and r.status == "low_confidence"

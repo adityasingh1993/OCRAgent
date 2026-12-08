@@ -72,15 +72,30 @@ def crop_prompt(t: Template, f: FieldSpec) -> str:
     d = _field_line(f, t)
     extra = ""
     if f.type in CHOICES:
-        extra = "\n" + _mark_rules(t)
+        extra = "\n" + _mark_rules(t) + "\nReturn the option key (or list of option keys for multi_choice, true/false for checkbox, null if none marked)."
     if f.style == "comb":
-        extra += "\nThe value is written one character per box; read box by box, left to right."
-    return f"""This image is a crop of ONE field from a {t.name} ({t.locale}).
+        extra += ("\nThe value is written one character per box; read box by box, left to right, joining consecutive "
+                  "letters into normal words without spaces between boxes. Ignore faint printed placeholder words.")
+    target = "pre-printed value" if f.style == "printed" else "handwritten/marked value"
+    return f"""This image is a zoomed crop of ONE field from a {t.name} ({t.locale}).
 Field: {json.dumps(d, ensure_ascii=False)}{extra}
-The crop may include parts of neighbouring fields or printed labels; read only the handwritten value for this field.
+The crop may include parts of neighbouring fields or printed labels; read ONLY the {target} for THIS field.
 Transcribe exactly as written (dates/times: digits as written). Overwritten -> final value, "c": true.
 Fully crossed out -> null, "x": true. Empty -> null. Unsure -> "u": true.
 Return JSON: {{"v": <value or null>, "c": false, "x": false, "u": false}}"""
+
+
+def locate_batch_prompt(t: Template, fields: list[FieldSpec], coords: str = "rel1000") -> str:
+    where = "normalised to 0-1000 [x1, y1, x2, y2] (x right, y down)" if coords == "rel1000" else "in pixels [x1, y1, x2, y2]"
+    layout = ("\nLayout notes:\n" + "\n".join(f"- {n}" for n in t.layout_notes)) if t.layout_notes else ""
+    spec = "\n".join(json.dumps({"key": f.key, "label": f.label, "section": f.section}, ensure_ascii=False)
+                     for f in fields)
+    return f"""On this {t.name}, locate the bounding box where the value (or option boxes) for each listed field sits.{layout}
+Fields:
+{spec}
+Include the full value area (all comb boxes / full handwriting line / all option boxes for that field) without neighbouring fields.
+Return compact JSON with coordinates {where}:
+{{"boxes": {{"<key>": [x1, y1, x2, y2], ...}}}}"""
 
 
 def locate_prompt(t: Template, f: FieldSpec, coords: str = "rel1000") -> str:

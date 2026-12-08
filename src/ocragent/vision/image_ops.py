@@ -110,13 +110,27 @@ def crop_norm(img: Image.Image, box: list[float], pad: float = 0.0) -> Image.Ima
     return img.crop(px)
 
 
-def upscale_crop(img: Image.Image, min_h: int = 96, max_side: int = 1400) -> Image.Image:
+def upscale_crop(img: Image.Image, min_h: int = 112, max_side: int = 896, grid: int = 28) -> Image.Image:
+    """Scale a field crop to a readable size and pad to Qwen-VL 28px grid multiples.
+
+    Quantizing dimensions to `grid` (28px) prevents Metal (MLX) and llama.cpp vision
+    runners from allocating a new compute graph / buffer cache entry for every crop size,
+    and guarantees `min(w, h) >= 2 * grid` so ViT processors never reject thin crops.
+    """
     w, h = img.size
     s = 1.0
     if h < min_h:
-        s = min_h / h
+        s = min_h / max(1, h)
     if max(w, h) * s > max_side:
-        s = max_side / max(w, h)
-    if abs(s - 1.0) < 1e-3:
+        s = max_side / max(1, max(w, h))
+    nw, nh = max(1, round(w * s)), max(1, round(h * s))
+    if (nw, nh) != (w, h):
+        img = img.resize((nw, nh), Image.LANCZOS)
+    min_dim = 2 * grid
+    pw = max(min_dim, ((nw + grid - 1) // grid) * grid)
+    ph = max(min_dim, ((nh + grid - 1) // grid) * grid)
+    if (pw, ph) == (nw, nh):
         return img
-    return img.resize((max(1, round(w * s)), max(1, round(h * s))), Image.LANCZOS)
+    canvas = Image.new("RGB", (pw, ph), (255, 255, 255))
+    canvas.paste(img.convert("RGB"), ((pw - nw) // 2, (ph - nh) // 2))
+    return canvas

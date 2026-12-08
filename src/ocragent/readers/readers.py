@@ -122,9 +122,32 @@ def _strip_label(text: str, label: str) -> str:
 
 
 # ------------------------------------------------------------------ grounding
+def _norm_box(box: Any, coords: str, img_size: tuple[int, int]) -> list[float] | None:
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return None
+    try:
+        x0, y0, x1, y1 = map(float, box)
+    except (TypeError, ValueError):
+        return None
+    if coords == "rel1000":
+        nb = [x0 / 1000, y0 / 1000, x1 / 1000, y1 / 1000]
+    else:
+        w, h = img_size
+        nb = [x0 / w, y0 / h, x1 / w, y1 / h]
+    nb = [min(1.0, max(0.0, v)) for v in nb]
+    if nb[0] > nb[2]:
+        nb[0], nb[2] = nb[2], nb[0]
+    if nb[1] > nb[3]:
+        nb[1], nb[3] = nb[3], nb[1]
+    bw, bh = nb[2] - nb[0], nb[3] - nb[1]
+    if bw < 0.01 or bh < 0.008 or bw / bh > 30 or bh / bw > 30:
+        return None
+    return nb
+
+
 def locate_field(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, coords: str, max_side: int
                  ) -> list[float] | None:
-    """Ask the VLM for the field's value box. Returns normalised [x0,y0,x1,y1] or None."""
+    """Ask the VLM for one field's value box. Returns normalised [x0,y0,x1,y1] or None."""
     img = resize_max(page, max_side)
     try:
         d = vlm.generate_json(prompts.locate_prompt(t, f, coords), [img], prompts.SYSTEM, max_tokens=512)
@@ -134,18 +157,29 @@ def locate_field(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, coords:
     if isinstance(d, list) and d:
         d = d[0]
     box = d.get("bbox_2d") if isinstance(d, dict) else None
-    if not box or len(box) != 4:
-        return None
-    x0, y0, x1, y1 = map(float, box)
-    if coords == "rel1000":
-        nb = [x0 / 1000, y0 / 1000, x1 / 1000, y1 / 1000]
-    else:
-        w, h = img.size
-        nb = [x0 / w, y0 / h, x1 / w, y1 / h]
-    nb = [min(1.0, max(0.0, v)) for v in nb]
-    if nb[2] - nb[0] < 0.005 or nb[3] - nb[1] < 0.004:
-        return None
-    return nb
+    return _norm_box(box, coords, img.size)
+
+
+def locate_fields_batch(vlm: VLM, page: Image.Image, t: Template, fields: list[FieldSpec], coords: str,
+                        max_side: int, chunk_size: int = 18) -> dict[str, list[float]]:
+    """Locate bounding boxes for multiple fields in batched calls (falls back to per-field on misses)."""
+    if not fields:
+        return {}
+    img = resize_max(page, max_side)
+    out: dict[str, list[float]] = {}
+    for chunk in _chunk_fields(fields, chunk_size):
+        try:
+            d = vlm.generate_json(prompts.locate_batch_prompt(t, chunk, coords), [img], prompts.SYSTEM,
+                                  max_tokens=1536)
+            bmap = d.get("boxes", d) if isinstance(d, dict) else {}
+            if isinstance(bmap, dict):
+                for f in chunk:
+                    nb = _norm_box(bmap.get(f.key), coords, img.size)
+                    if nb:
+                        out[f.key] = nb
+        except Exception as e:
+            log.warning("batch locate failed: %s", e)
+    return out
 
 
 def field_crop(page: Image.Image, box: list[float], pad: float) -> Image.Image:

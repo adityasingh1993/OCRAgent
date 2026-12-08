@@ -17,7 +17,7 @@ from ..config import Settings
 from ..llm import ModelSet
 from ..readers import prompts
 from ..readers.readers import Candidate, read_crop, read_ocr
-from ..templates.model import FieldSpec, Template
+from ..templates.model import CHOICES, FieldSpec, Template
 from ..validate import normalize, validate_field
 from ..vision.image_ops import apply_dropout, binarize, crop_norm, enhance_contrast, upscale_crop
 
@@ -29,7 +29,7 @@ def ladder(page: Image.Image, box: list[float], t: Template, f: FieldSpec, model
     vlm = models.escalation or models.primary
     pad = s.reading.crop_padding
     variants = [("base", crop_norm(page, box, pad))]
-    if t.dropout_colors:
+    if t.dropout_colors and f.type not in CHOICES and f.style != "printed":
         variants.append(("dropout", apply_dropout(crop_norm(page, box, pad), t.dropout_colors)))
     else:
         variants.append(("contrast", enhance_contrast(crop_norm(page, box, pad))))

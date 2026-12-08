@@ -16,7 +16,7 @@ from .io import PageImage, load_document
 from .llm import ModelSet, build_models
 from .output import FieldResult, FormResult, TemplateInfo
 from .readers import prompts
-from .readers.readers import Candidate, field_crop, locate_field, read_crop, read_ocr, read_page
+from .readers.readers import Candidate, field_crop, locate_field, locate_fields_batch, read_crop, read_ocr, read_page
 from .reconcile import reconcile
 from .templates import CHOICES, FieldSpec, FieldType, Template, TemplateRegistry
 from .validate import check_rules
@@ -100,42 +100,48 @@ class Pipeline:
         # 3) crop verification
         if s.mode != "fast":
             tic = time.time()
-            for f in fields:
-                r = results[f.key]
-                need = r.status == "low_confidence"
-                if not need:
-                    continue
+            need_fields = [f for f in fields if results[f.key].status == "low_confidence"]
+            unlocated = [f for f in need_fields if not boxes.get(f.key)]
+            if unlocated:
+                located = locate_fields_batch(m.primary, work, t, unlocated, s.reading.grounding_coords,
+                                              s.reading.max_page_side, chunk_size=s.reading.page_chunk_size)
+                boxes.update(located)
+            crop_w = 1.0 if (registered and f.roi) else 0.75
+            crop_pad = s.reading.crop_padding if (registered and f.roi) else max(s.reading.crop_padding, 0.4)
+            for f in need_fields:
                 box = boxes[f.key] or locate_field(m.primary, work, t, f, s.reading.grounding_coords,
                                                    s.reading.max_page_side)
                 if not box:
                     continue
                 boxes[f.key] = box
-                crop = field_crop(work, box, s.reading.crop_padding)
-                read_img = apply_dropout(crop, t.dropout_colors) if (t.dropout_colors and not pg.bilevel) else crop
+                crop = field_crop(work, box, crop_pad)
+                use_dropout = bool(t.dropout_colors and not pg.bilevel and f.type not in CHOICES and f.style != "printed")
+                read_img = apply_dropout(crop, t.dropout_colors) if use_dropout else crop
                 if registered and f.roi and f.type not in CHOICES:
                     if ink_ratio(apply_dropout(field_crop(work, box, 0.0), t.dropout_colors)) < 0.002:
                         cands[f.key].append(Candidate("ink:cv", "ink", None, weight=0.8))
                 cands[f.key] += read_crop(m.primary, read_img, t, f, "crop", s.reading.crop_votes,
-                                          s.reading.sample_temperature, s.reading.max_tokens_crop)
+                                          s.reading.sample_temperature, s.reading.max_tokens_crop, weight=crop_w)
                 if m.ocr and f.type not in CHOICES:
                     cands[f.key] += read_ocr(m.ocr, read_img, f, m.ocr_prompt)
                 results[f.key] = reconcile(f, cands[f.key], t, s)
                 results[f.key].bbox = box
             timings["crop_verify"] = time.time() - tic
 
-            # 4) adjudication of remaining disputes
+            # 4) adjudication of remaining disputes (escalate when a larger model exists or ROIs are registered)
             tic = time.time()
-            for f in fields:
-                r = results[f.key]
-                if r.status != "low_confidence" or not boxes.get(f.key):
-                    continue
-                if s.adjudicator.strategy == "react":
-                    extra = ReActAdjudicator(work, boxes[f.key], t, f, m, s).run(cands[f.key], r.errors)
-                else:
-                    extra = ladder(work, boxes[f.key], t, f, m, s)
-                cands[f.key] += extra
-                results[f.key] = reconcile(f, cands[f.key], t, s)
-                results[f.key].bbox = boxes[f.key]
+            if m.escalation is not None or registered:
+                for f in fields:
+                    r = results[f.key]
+                    if r.status != "low_confidence" or not boxes.get(f.key):
+                        continue
+                    if s.adjudicator.strategy == "react":
+                        extra = ReActAdjudicator(work, boxes[f.key], t, f, m, s).run(cands[f.key], r.errors)
+                    else:
+                        extra = ladder(work, boxes[f.key], t, f, m, s)
+                    cands[f.key] += extra
+                    results[f.key] = reconcile(f, cands[f.key], t, s)
+                    results[f.key].bbox = boxes[f.key]
             timings["adjudicate"] = time.time() - tic
 
         # 5) cross-field rules (flag, never auto-fix)

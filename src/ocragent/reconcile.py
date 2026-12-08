@@ -39,10 +39,14 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
         total_w += c.weight
         res.sources.append(SourceReading(reader=c.reader, value=nv, raw=c.raw))
 
+    for k, g in groups.items():
+        verrs = validate_field(g["norm"], f) if g["err"] is None else [g["err"]]
+        g["valid"] = (g["err"] is None) and (len(verrs) == 0)
+
     def rank(item):
         k, g = item
-        # weight first, then #families, then prefer non-empty on exact ties
-        return (round(g["w"], 6), len(g["fams"]), k != EMPTY)
+        # valid non-error readings beat invalid ones; then weight, #families, non-empty on ties
+        return (g["valid"], round(g["w"], 6), len(g["fams"]), k != EMPTY)
 
     ordered = sorted(groups.items(), key=rank, reverse=True)
     win_key, win = ordered[0]

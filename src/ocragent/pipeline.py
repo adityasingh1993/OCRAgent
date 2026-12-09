@@ -135,6 +135,9 @@ class Pipeline:
                         if f.type == FieldType.checkbox:
                             val = mr.selected == ["true"]
                         w = (0.85 if mr.confident else 0.45) if mr.method in ("cnn", "ref_diff") else (0.75 if mr.confident else 0.3)
+                        if s.mode == "fast" and mr.confident and mr.method in ("cnn", "ref_diff"):
+                            # Prefer a decisive read of the registered option boxes over a single page guess.
+                            w = 1.15
                         cands[f.key].append(Candidate(f"marks:{mr.method}", "marks", val, weight=w,
                                                       meta={"scores": mr.scores, "probs": mr.class_probs}))
                 elif f.roi and f.style != "printed":
@@ -201,6 +204,7 @@ class Pipeline:
             for k in v["fields"]:
                 results[k].flags.append(f"rule:{v['rule']}")
                 results[k].status = "low_confidence"
+                results[k].verification_eligible = False
 
         native_data = build_native_data(fields, results, t)
         low = [k for k, r in results.items() if r.status == "low_confidence"]

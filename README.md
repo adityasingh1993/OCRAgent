@@ -138,6 +138,8 @@ ocragent calibrate --pred outputs --gt groundtruth --target-precision 0.995 --wr
 ```
 Writes `outputs/eval_report.md`, `outputs/errors.csv`, and `outputs/calibration_report.md` (out-of-sample `verified` precision, coverage, and per-category thresholds).
 
+Use fresh extraction JSON for calibration. Older JSON contributes only fields already marked `verified`. A fitted threshold above 1 disables verification for a category when the calibration sample cannot meet the requested precision. Review held-out precision and coverage before applying thresholds.
+
 ---
 
 ## Running with `mlx_vlm.server`, Ollama, or vLLM

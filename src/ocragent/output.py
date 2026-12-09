@@ -23,6 +23,7 @@ class FieldResult(BaseModel):
     raw: Any = None                        # as written (winning reading)
     status: Status = "low_confidence"
     confidence: float = 0.0                # heuristic score until calibrated on labelled data
+    verification_eligible: bool | None = None  # passes verification rules before the category threshold
     alternatives: list[Any] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)   # overwritten, cancelled, checksum_failed, rule:...
     errors: list[str] = Field(default_factory=list)

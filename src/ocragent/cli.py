@@ -98,7 +98,7 @@ def calibrate_cmd(
 
     s = load_settings(config)
     reg = TemplateRegistry(s.resolve(s.paths.templates), s.resolve("assets"))
-    res = calibrate(pred, gt, reg, target_precision=target_precision, min_families=s.decision.verified_min_families)
+    res = calibrate(pred, gt, reg, target_precision=target_precision)
     md = res.to_markdown()
     (pred / "calibration_report.md").write_text(md, encoding="utf-8")
     console.print(md)

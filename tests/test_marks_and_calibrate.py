@@ -3,19 +3,26 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw
 
 from ocragent.config import PROJECT_ROOT, Settings
 from ocragent.eval.calibrate import calibrate
+from ocragent.identify import Identification
+from ocragent.io import PageImage
+from ocragent.llm import ModelSet, VLM
+from ocragent.pipeline import Pipeline
 from ocragent.readers.readers import Candidate
 from ocragent.reconcile import reconcile
 from ocragent.templates import TemplateRegistry
 from ocragent.templates.model import FieldSpec, FieldType, Option, Template
 from ocragent.vision.blank import synthesize_blank
-from ocragent.vision.marks import DEFAULT_ONNX, read_marks
+from ocragent.vision.marks import DEFAULT_ONNX, MarkResult, read_marks
+from ocragent.vision.register import Registration
 
 
 def _make_filled_pair(tmp_path: Path) -> tuple[Path, Path]:
@@ -119,3 +126,63 @@ def test_calibration_and_category_threshold(tmp_path: Path):
              Candidate("crop:a", "crop", "Foo", 0.8), Candidate("crop:b", "crop", "Bar", 0.2)]
     r = reconcile(t.fields[0], cands, t, s)
     assert r.confidence == 0.8 and r.status == "low_confidence"
+    assert r.verification_eligible
+
+
+def test_calibration_uses_extraction_eligibility(tmp_path: Path):
+    reg = TemplateRegistry(PROJECT_ROOT / "templates")
+    t = reg.get("us_ne_care")
+    f = t.field("baby.last_name")
+    result = reconcile(f, [
+        Candidate("page:a", "page", "Wrong", 4),
+        Candidate("crop:a", "crop", "Smith", 1),
+    ], t, Settings())
+    assert not result.verification_eligible
+
+    pred_dir, gt_dir = tmp_path / "pred", tmp_path / "gt"
+    pred_dir.mkdir()
+    gt_dir.mkdir()
+    (pred_dir / "form.p1.json").write_text(json.dumps({
+        "file": "form.png", "fields": {f.key: result.model_dump()},
+    }), encoding="utf-8")
+    (gt_dir / "form.json").write_text(json.dumps({
+        "template": t.id, "fields": {f.key: "Smith"},
+    }), encoding="utf-8")
+    report = calibrate(pred_dir, gt_dir, reg)
+    assert report.thresholds["free_text"] > 1
+    assert report.loocv_total_non_empty == 1
+    assert report.curve[0]["verified_n"] == 0
+
+
+def test_category_threshold_applies_to_unanimous_checkbox():
+    f = FieldSpec(key="k", label="k", type=FieldType.checkbox)
+    t = Template(id="t", name="t", country="US", locale="en-US", fields=[f])
+    cands = [Candidate("page:a", "page", True, 1), Candidate("page:b", "page", True, 1)]
+    assert reconcile(f, cands, t, Settings()).status == "verified"
+    s = Settings.model_validate({"decision": {"category_min_confidence": {"choice": 0.75}}})
+    result = reconcile(f, cands, t, s)
+    assert result.verification_eligible and result.status == "low_confidence"
+
+
+@pytest.mark.parametrize(("confident", "method", "expected"), [
+    (True, "cnn", "yes"),
+    (True, "ref_diff", "yes"),
+    (False, "cnn", "no"),
+    (True, "heuristic", "no"),
+])
+def test_fast_mark_reading_disagreement(monkeypatch, tmp_path, confident, method, expected):
+    f = FieldSpec(key="k", label="k", type=FieldType.choice,
+                  options=[Option(value="yes", label="Yes"), Option(value="no", label="No")])
+    t = Template(id="t", name="t", country="US", locale="en-US", fields=[f])
+    page = Image.new("RGB", (100, 100), "white")
+    registration = Registration(True, 0, 20, 0.9, page, None)
+    monkeypatch.setattr("ocragent.pipeline.identify", lambda *args: Identification(t, "registration", 1, 0, registration))
+    monkeypatch.setattr("ocragent.pipeline.read_page",
+                        lambda *args, **kwargs: [{f.key: Candidate("page:model#0", "page", "no", 1.0)}])
+    monkeypatch.setattr("ocragent.pipeline.read_marks",
+                        lambda *args, **kwargs: MarkResult(["yes"], {"yes": 0.9}, confident, method=method))
+    models = ModelSet(Mock(spec=VLM), None, None)
+    pipe = Pipeline(Settings(mode="fast"), models, TemplateRegistry(tmp_path))
+    result = pipe.process_page(PageImage(page, "form.png"))
+    assert result.fields[f.key].value == expected
+    assert result.fields[f.key].status == "low_confidence"

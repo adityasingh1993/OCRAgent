@@ -20,6 +20,7 @@ from ..validate import compare_key, normalize
 
 CHOICE_TYPES = {FieldType.choice, FieldType.multi_choice, FieldType.checkbox}
 FREE_TEXT_TYPES = {FieldType.text, FieldType.name}
+NO_VERIFICATION_THRESHOLD = 1.001  # confidence cannot exceed 1
 
 
 def field_category(ftype: FieldType) -> str:
@@ -37,8 +38,7 @@ class SamplePoint:
     key: str
     category: str
     confidence: float
-    n_families: int
-    has_errors: bool
+    verification_eligible: bool
     is_empty: bool
     correct: bool
 
@@ -82,7 +82,7 @@ class CalibrationResult:
             lines.append(f"| `{cat}` | `{th:.3f}` | {pr:.2%} | {cv:.1%} |")
         lines += [
             "",
-            "## Accuracy vs Coverage Curve (Non-Empty, ≥2 Families, 0 Validator Errors)",
+            "## Accuracy vs Coverage Curve (Eligible Non-Empty Fields)",
             "| Min Confidence | Verified Fields | Coverage | Verified Precision |",
             "|---:|---:|---:|---:|",
         ]
@@ -93,7 +93,7 @@ class CalibrationResult:
         return "\n".join(lines)
 
 
-def collect_points(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, min_families: int = 2) -> list[SamplePoint]:
+def collect_points(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry) -> list[SamplePoint]:
     preds = {}
     for p in pred_dir.glob("*.json"):
         if p.name == "summary.json":
@@ -106,24 +106,22 @@ def collect_points(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, min
     for g in sorted(gt_dir.glob("*.json")):
         gt = json.loads(g.read_text(encoding="utf-8"))
         stem = g.stem
-        pred = preds.get(stem)
-        if not pred:
-            continue
+        pred = preds.get(stem, {})
         t = registry.get(gt["template"])
         for key, gval in gt["fields"].items():
             try:
                 f = t.field(key)
             except KeyError:
                 continue
-            pf = (pred.get("fields") or {}).get(key)
-            if not pf:
-                continue
+            pf = (pred.get("fields") or {}).get(key) or {}
             gnorm, _ = normalize(gval, f, t)
             pval = pf.get("value")
             ok = compare_key(gnorm, f) == compare_key(pval, f)
-            sources = pf.get("sources") or []
-            fams = {s.get("reader", "").split(":", 1)[0] for s in sources if s.get("reader")}
-            is_emp = pf.get("status") == "empty" or (pval is None and gnorm is None)
+            eligible = pf.get("verification_eligible")
+            if eligible is None:
+                # Older outputs only record the final verification decision.
+                eligible = pf.get("status") == "verified"
+            is_emp = pval is None and gnorm is None
             pts.append(
                 SamplePoint(
                     form=stem,
@@ -131,10 +129,7 @@ def collect_points(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, min
                     key=key,
                     category=field_category(f.type),
                     confidence=float(pf.get("confidence", 0.0)),
-                    n_families=len(fams),
-                    has_errors=bool(pf.get("errors")) or any(
-                        str(fl).startswith("rule:") or fl == "checksum_failed" for fl in (pf.get("flags") or [])
-                    ),
+                    verification_eligible=eligible,
                     is_empty=is_emp,
                     correct=ok,
                 )
@@ -142,11 +137,9 @@ def collect_points(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, min
     return pts
 
 
-def _fit_threshold(pts: list[SamplePoint], target_precision: float, min_families: int, floor: float = 0.50) -> float:
-    elig = [p for p in pts if not p.is_empty and not p.has_errors and p.n_families >= min_families]
-    if not elig:
-        return 0.95
-    candidates = sorted({round(p.confidence, 3) for p in elig if p.confidence >= floor} | {0.99, 1.0})
+def _fit_threshold(pts: list[SamplePoint], target_precision: float) -> float:
+    elig = [p for p in pts if p.verification_eligible]
+    candidates = sorted({p.confidence for p in elig})
     for th in candidates:
         above = [p for p in elig if p.confidence >= th]
         if not above:
@@ -154,21 +147,11 @@ def _fit_threshold(pts: list[SamplePoint], target_precision: float, min_families
         prec = sum(p.correct for p in above) / len(above)
         if prec >= target_precision:
             return th
-    # If target_precision isn't met even at max confidence, pick threshold maximizing precision (ties -> lower th)
-    best_th, best_prec = 1.0, -1.0
-    for th in candidates:
-        above = [p for p in elig if p.confidence >= th]
-        if not above:
-            continue
-        prec = sum(p.correct for p in above) / len(above)
-        if prec > best_prec:
-            best_prec, best_th = prec, th
-    return best_th
+    return NO_VERIFICATION_THRESHOLD
 
 
-def calibrate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, target_precision: float = 0.99,
-              min_families: int = 2) -> CalibrationResult:
-    pts = collect_points(pred_dir, gt_dir, registry, min_families)
+def calibrate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, target_precision: float = 0.99) -> CalibrationResult:
+    pts = collect_points(pred_dir, gt_dir, registry)
     non_empty = [p for p in pts if not p.is_empty]
 
     # 1) Full-sample thresholds per category
@@ -177,9 +160,9 @@ def calibrate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, target_p
     in_cov: dict[str, float] = {}
     for cat in ("choice", "structured", "free_text"):
         c_pts = [p for p in non_empty if p.category == cat]
-        th = _fit_threshold(c_pts, target_precision, min_families)
+        th = _fit_threshold(c_pts, target_precision)
         thresholds[cat] = th
-        acc_pts = [p for p in c_pts if not p.has_errors and p.n_families >= min_families and p.confidence >= th]
+        acc_pts = [p for p in c_pts if p.verification_eligible and p.confidence >= th]
         in_prec[cat] = (sum(p.correct for p in acc_pts) / len(acc_pts)) if acc_pts else float("nan")
         in_cov[cat] = (len(acc_pts) / len(c_pts)) if c_pts else 0.0
 
@@ -190,18 +173,18 @@ def calibrate(pred_dir: Path, gt_dir: Path, registry: TemplateRegistry, target_p
         train = [p for p in non_empty if p.form != held]
         test = [p for p in non_empty if p.form == held]
         fold_th = {
-            cat: _fit_threshold([p for p in train if p.category == cat], target_precision, min_families)
+            cat: _fit_threshold([p for p in train if p.category == cat], target_precision)
             for cat in ("choice", "structured", "free_text")
         }
         for p in test:
-            if not p.has_errors and p.n_families >= min_families and p.confidence >= fold_th[p.category]:
+            if p.verification_eligible and p.confidence >= fold_th[p.category]:
                 loocv_n += 1
                 loocv_ok += int(p.correct)
 
     # 3) Global accuracy-vs-coverage curve
     curve = []
     for th in (0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.99):
-        above = [p for p in non_empty if not p.has_errors and p.n_families >= min_families and p.confidence >= th]
+        above = [p for p in non_empty if p.verification_eligible and p.confidence >= th]
         curve.append({
             "threshold": th,
             "verified_n": len(above),

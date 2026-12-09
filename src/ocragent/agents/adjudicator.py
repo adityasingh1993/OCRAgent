@@ -35,8 +35,16 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
         return previous
     retry = reconcile(f, [candidate], t, s)
     sources = previous.sources + retry.sources
+    previous_key = compare_key(previous.value, f)
+    retry_key = compare_key(retry.value, f)
+    has_valid_value = previous.value is not None and not previous.errors and not validate_field(previous.value, f)
+    corroboration = {
+        compare_key(source.value, f) for source in previous.sources
+        if source.reader.startswith(("marks:", "ocr:")) and source.value is not None
+    }
     if (candidate.raw in (None, "", []) or candidate.unsure or retry.value is None
-            or retry.errors or "cancelled" in retry.flags):
+            or retry.errors or "cancelled" in retry.flags or retry_key == previous_key
+            or (has_valid_value and corroboration != {retry_key})):
         previous.sources = sources
         return previous
 
@@ -45,7 +53,7 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
     retry.status = "low_confidence"
     retry.verification_eligible = False
     retry.flags.append("field_retry_accepted")
-    seen = {compare_key(retry.value, f)}
+    seen = {retry_key}
     for value in [previous.value, *previous.alternatives]:
         key = compare_key(value, f)
         if key not in seen:

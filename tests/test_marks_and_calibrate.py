@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
+from ocragent.agents.adjudicator import retry_whole_page_field
 from ocragent.config import PROJECT_ROOT, Settings
 from ocragent.eval.calibrate import calibrate
 from ocragent.identify import Identification
@@ -20,6 +21,7 @@ from ocragent.io import PageImage
 from ocragent.llm import ModelSet, VLM
 from ocragent.llm.mlx_backend import MLXVLM
 from ocragent.llm.openai_compat import OpenAICompatVLM
+from ocragent.output import FieldResult, SourceReading
 from ocragent.pipeline import Pipeline
 from ocragent.readers.readers import Candidate
 from ocragent.reconcile import reconcile
@@ -198,6 +200,7 @@ def test_whole_page_retry_updates_only_usable_reads(monkeypatch, tmp_path):
         FieldSpec(key="name", label="Name", type=FieldType.name),
         FieldSpec(key="second", label="Second Name", type=FieldType.name),
         FieldSpec(key="third", label="Third Name", type=FieldType.name),
+        FieldSpec(key="fourth", label="Fourth Name", type=FieldType.name),
     ])
     page = Image.new("RGB", (200, 100), "white")
     registration = Registration(True, 0, 20, 0.9, page, None)
@@ -206,24 +209,43 @@ def test_whole_page_retry_updates_only_usable_reads(monkeypatch, tmp_path):
     vlm.name = "test"
     vlm.cache_image.return_value = nullcontext()
     vlm.generate_json.side_effect = [
-        {"fields": {"name": "Original", "second": "Keep", "third": "Review"}},
+        {"fields": {"name": None, "second": "Keep", "third": "Review", "fourth": "Preserve"}},
         {"v": "Revised"},
         {"v": "Wrong5"},
         {"v": "Guess", "u": True},
+        {"v": "Replacement"},
     ]
     settings = Settings.model_validate({"mode": "fast", "adjudicator": {"strategy": "whole_page_retry"}})
     pipe = Pipeline(settings, ModelSet(vlm, None, None), TemplateRegistry(tmp_path))
     result = pipe.process_page(PageImage(page, "form.png"))
 
-    assert result.data == {"name": "Revised", "second": "Keep", "third": "Review"}
+    assert result.data == {"name": "Revised", "second": "Keep", "third": "Review", "fourth": "Preserve"}
     assert all(f.status == "low_confidence" for f in result.fields.values())
-    assert result.fields["name"].alternatives == ["Original"]
+    assert result.fields["name"].alternatives == [None]
     assert result.fields["name"].sources[-1].reader == "field_retry:test#0"
     vlm.cache_image.assert_called_once_with(page)
     calls = vlm.generate_json.call_args_list
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert all(call.args[1][0] is page for call in calls)
     assert all(call.kwargs["retries"] == 0 for call in calls[1:])
+
+
+@pytest.mark.parametrize(("sources", "expected"), [
+    ([SourceReading(reader="marks:cnn", value="yes")], "yes"),
+    ([SourceReading(reader="page:primary", value="yes")], "no"),
+    ([SourceReading(reader="marks:cnn", value="yes"), SourceReading(reader="ocr:other", value="no")], "no"),
+])
+def test_whole_page_retry_requires_corroboration_to_replace_valid_value(sources, expected):
+    f = FieldSpec(key="k", label="Choice", type=FieldType.choice,
+                  options=[Option(value="yes", label="Yes"), Option(value="no", label="No")])
+    t = Template(id="t", name="t", country="US", locale="en-US", fields=[f])
+    vlm = Mock(spec=VLM)
+    vlm.name = "test"
+    vlm.generate_json.return_value = {"v": "yes"}
+    previous = FieldResult(key=f.key, label=f.label, type=f.type.value, value="no", sources=sources)
+    result = retry_whole_page_field(Image.new("RGB", (20, 20)), t, f, vlm, Settings(), previous)
+    assert result.value == expected and result.status == "low_confidence"
+    assert result.sources[-1].reader == "field_retry:test#0"
 
 
 def test_http_cache_reuses_encoding_only_for_the_current_page(monkeypatch):

@@ -28,7 +28,7 @@ def _settings(config: Optional[Path], backend: Optional[str], mode: Optional[str
     if primary:
         ov.setdefault("models", {})["primary"] = primary
     if whole_page_retry:
-        ov["adjudicator"] = {"strategy": "whole_page_retry"}
+        ov["adjudicator"] = {"whole_page_retry": True}
     return load_settings(config, ov)
 
 

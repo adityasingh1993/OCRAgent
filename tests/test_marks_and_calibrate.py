@@ -230,6 +230,44 @@ def test_whole_page_retry_updates_only_usable_reads(monkeypatch, tmp_path):
     assert all(call.kwargs["retries"] == 0 for call in calls[1:])
 
 
+def test_accurate_mode_finishes_before_whole_page_retry(monkeypatch, tmp_path):
+    roi = [0.1, 0.1, 0.8, 0.4]
+    t = Template(id="t", name="t", country="US", locale="en-US", fields=[
+        FieldSpec(key="confirmed", label="Confirmed", roi=roi, style="printed"),
+        FieldSpec(key="unresolved", label="Unresolved", roi=roi, style="printed"),
+    ])
+    page = Image.new("RGB", (200, 100), "white")
+    registration = Registration(True, 0, 20, 0.9, page, None)
+    monkeypatch.setattr("ocragent.pipeline.identify", lambda *args: Identification(t, "registration", 1, 0, registration))
+    crop = Mock(side_effect=[[Candidate("crop:test", "crop", "Match")], []])
+    ladder = Mock(return_value=[])
+    monkeypatch.setattr("ocragent.pipeline.read_crop", crop)
+    monkeypatch.setattr("ocragent.pipeline.ladder", ladder)
+    vlm = Mock(spec=VLM)
+    vlm.name = "test"
+    vlm.cache_image.return_value = nullcontext()
+
+    def generate(prompt, images, *args, **kwargs):
+        if kwargs.get("retries") != 0:
+            return {"fields": {"confirmed": "Match", "unresolved": None}}
+        assert crop.call_count == 2 and ladder.call_count == 1
+        assert '"key": "unresolved"' in prompt and '"key": "confirmed"' not in prompt
+        assert images[0] is page
+        return {"v": "Recovered"}
+
+    vlm.generate_json.side_effect = generate
+    settings = Settings.model_validate({
+        "mode": "accurate", "reading": {"page_votes": 1}, "adjudicator": {"whole_page_retry": True},
+    })
+    pipe = Pipeline(settings, ModelSet(vlm, None, None), TemplateRegistry(tmp_path))
+    result = pipe.process_page(PageImage(page, "form.png"))
+
+    assert result.data == {"confirmed": "Match", "unresolved": "Recovered"}
+    assert result.fields["confirmed"].status == "verified"
+    assert result.low_confidence_fields == ["unresolved"]
+    assert vlm.generate_json.call_count == 2
+
+
 @pytest.mark.parametrize(("sources", "expected"), [
     ([SourceReading(reader="marks:cnn", value="yes")], "yes"),
     ([SourceReading(reader="page:primary", value="yes")], "no"),

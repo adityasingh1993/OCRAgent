@@ -149,19 +149,8 @@ class Pipeline:
 
         results = {f.key: reconcile(f, cands[f.key], t, s) for f in fields}
 
-        if s.adjudicator.strategy == "whole_page_retry":
-            tic = time.time()
-            violations = check_rules({key: result.value for key, result in results.items()}, t)
-            rule_fields = {key for violation in violations for key in violation["fields"]}
-            retry_fields = [f for f in fields if results[f.key].status == "low_confidence" or f.key in rule_fields]
-            if retry_fields:
-                retry_image = resize_max(work, s.reading.max_page_side)
-                with m.primary.cache_image(retry_image):
-                    for f in retry_fields:
-                        results[f.key] = retry_whole_page_field(retry_image, t, f, m.primary, s, results[f.key])
-            timings["whole_page_retry"] = time.time() - tic
         # 3) crop verification
-        elif s.mode != "fast":
+        if s.mode != "fast":
             tic = time.time()
             need_fields = [
                 f for f in fields
@@ -211,6 +200,18 @@ class Pipeline:
         # 5) cross-field rules (flag, never auto-fix)
         values = {k: r.value for k, r in results.items()}
         violations = check_rules(values, t)
+        if s.adjudicator.retry_enabled:
+            tic = time.time()
+            rule_fields = {key for violation in violations for key in violation["fields"]}
+            retry_fields = [f for f in fields if results[f.key].status == "low_confidence" or f.key in rule_fields]
+            if retry_fields:
+                retry_image = resize_max(work, s.reading.max_page_side)
+                with m.primary.cache_image(retry_image):
+                    for f in retry_fields:
+                        results[f.key] = retry_whole_page_field(retry_image, t, f, m.primary, s, results[f.key])
+                values = {k: r.value for k, r in results.items()}
+                violations = check_rules(values, t)
+            timings["whole_page_retry"] = time.time() - tic
         for v in violations:
             for k in v["fields"]:
                 results[k].flags.append(f"rule:{v['rule']}")
@@ -263,6 +264,7 @@ class Pipeline:
         return {
             "pipeline_version": __version__, "mode": self.s.mode, "backend": self.s.backend,
             "models": {"primary": m.primary, "escalation": m.escalation, "ocr": m.ocr},
-            "adjudicator": self.s.adjudicator.strategy,
+            "adjudicator": "react" if self.s.adjudicator.strategy == "react" else "ladder",
+            "whole_page_retry": self.s.adjudicator.retry_enabled,
             "timings_s": {k: round(v, 2) for k, v in timings.items()},
         }

@@ -49,6 +49,11 @@ class DecisionSettings(BaseModel):
 class AdjudicatorSettings(BaseModel):
     strategy: Literal["ladder", "react", "whole_page_retry"] = "ladder"
     max_steps: int = 4
+    whole_page_retry: bool = False
+
+    @property
+    def retry_enabled(self) -> bool:
+        return self.whole_page_retry or self.strategy == "whole_page_retry"
 
 
 class RegistrationSettings(BaseModel):

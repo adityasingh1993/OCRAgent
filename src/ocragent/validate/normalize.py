@@ -96,6 +96,16 @@ def _norm_label(s: str) -> str:
 def match_option(v: Any, field: FieldSpec) -> str | None:
     if v is None:
         return None
+    opt_vals = {o.value for o in field.options}
+    # Yes/no choice fields: accept booleans and localized yes/no words (Sim/Não/Ja/Nein)
+    if {"yes", "no"} <= opt_vals:
+        if isinstance(v, bool):
+            return "yes" if v else "no"
+        sv = str(v).strip().lower()
+        if sv in _TRUE:
+            return "yes"
+        if sv in _FALSE:
+            return "no"
     nv = _norm_label(v)
     for o in field.options:
         if nv in (_norm_label(o.value), _norm_label(o.label)):

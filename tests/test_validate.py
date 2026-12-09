@@ -55,6 +55,12 @@ def test_choice_and_multi():
     m = FieldSpec(key="r", label="race", type=FieldType.multi_choice,
                   options=[Option(value="white", label="WHITE"), Option(value="black", label="BLACK")])
     assert normalize(["BLACK", "white"], m, T_US)[0] == ["white", "black"]
+    yn = FieldSpec(key="c", label="Corticóide?", type=FieldType.choice,
+                   options=[Option(value="yes", label="S"), Option(value="no", label="N")])
+    assert normalize(True, yn, T_BR) == ("yes", None)
+    assert normalize(False, yn, T_BR) == ("no", None)
+    assert normalize("Sim", yn, T_BR) == ("yes", None)
+    assert normalize("Não", yn, T_BR) == ("no", None)
 
 
 def test_checkbox():

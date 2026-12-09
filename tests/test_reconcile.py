@@ -26,6 +26,15 @@ def test_single_family_is_low_confidence():
     assert r.status == "low_confidence"
 
 
+def test_name_with_digits_is_withheld_without_rewriting_the_reading():
+    f = FieldSpec(key="mother.full_name", label="MÃE", type=FieldType.name)
+    invalid = C("page", "Ana P. 50aO", 1.0)
+    result = reconcile(f, [invalid], T, S)
+    assert result.value is None and result.status == "low_confidence"
+    assert result.errors and result.sources[0].raw == invalid.raw
+    assert reconcile(f, [invalid, C("crop", "Ana P. João", 0.5)], T, S).value == "Ana P. João"
+
+
 def test_disagreement_low_confidence():
     f = FieldSpec(key="g", label="Gest", type=FieldType.integer, range=[20, 45])
     r = reconcile(f, [C("page", "29", 0.5), C("page", "33", 0.5), C("crop", "33"), C("ocr", "29", 0.8)], T, S)

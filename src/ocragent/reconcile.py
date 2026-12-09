@@ -9,6 +9,7 @@ from .output import FieldResult, SourceReading
 from .readers.readers import Candidate
 from .templates.model import CHOICES, FieldSpec, FieldType, Template
 from .validate import CHECKSUM_VALIDATORS, compare_key, normalize, validate_field
+from .validate.validators import NAME_DIGIT_ERROR
 
 EMPTY = "∅"
 
@@ -103,4 +104,6 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
         category_threshold = d.category_min_confidence.get(field_category(f.type), 0.0)
         if res.verification_eligible and res.confidence >= category_threshold:
             res.status = "verified"
+    if NAME_DIGIT_ERROR in verrs:
+        res.value = None
     return res

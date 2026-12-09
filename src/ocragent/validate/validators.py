@@ -52,6 +52,7 @@ VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
 }
 
 CHECKSUM_VALIDATORS = {"cpf", "cns"}
+NAME_DIGIT_ERROR = "name contains digits (possible OCR error or field shift)"
 
 
 def validate_field(value: Any, field: FieldSpec, today: dt.date | None = None) -> list[str]:
@@ -71,8 +72,8 @@ def validate_field(value: Any, field: FieldSpec, today: dt.date | None = None) -
         lo, hi = field.range
         if not (lo <= value <= hi):
             errs.append(f"out of plausible range [{lo}, {hi}]")
-    if field.type == FieldType.name and isinstance(value, str) and re.search(r"\d{3,}", value):
-        errs.append("name contains digits (possible field shift)")
+    if field.type == FieldType.name and isinstance(value, str) and any(char.isdigit() for char in value):
+        errs.append(NAME_DIGIT_ERROR)
     if field.type == FieldType.date and isinstance(value, str):
         try:
             d = dt.date.fromisoformat(value)

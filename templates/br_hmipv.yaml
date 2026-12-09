@@ -88,7 +88,9 @@ fields:
   label: MÃE
   type: name
   style: comb
-  hint: Read each comb box literally letter by letter; do NOT guess or autocorrect a surname into a more common name (e.g. Souza/Silva).
+  hint: Read each comb box letter by letter. A name contains letters and may include spaces, periods,
+    apostrophes or hyphens. If a letter is illegible or looks like a digit, return null with
+    "u" set to true. Never guess or substitute a surname.
   roi:
   - 0.116
   - 0.354

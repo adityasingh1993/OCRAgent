@@ -105,7 +105,7 @@ def classify_patch(page: Image.Image, roi: list[float], dropout: list[DropoutCol
 
 def _ref_diff_scores(page: Image.Image, reference: Image.Image, opts, dropout: list[DropoutColor],
                      pad: float = 0.06) -> dict[str, float]:
-    """Fraction of pixels per option box that are significantly darker than the reference blank."""
+    """Fraction of pixels per option box that are significantly darker/coloured vs the reference blank."""
     scores: dict[str, float] = {}
     k3 = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
     for o in opts:
@@ -114,13 +114,14 @@ def _ref_diff_scores(page: Image.Image, reference: Image.Image, opts, dropout: l
         if dropout:
             c_in = apply_dropout(c_in, dropout)
             c_rf = apply_dropout(c_rf, dropout)
-        g_in = _norm_bg(cv2.cvtColor(pil_to_bgr(c_in), cv2.COLOR_BGR2GRAY))
-        g_rf = _norm_bg(cv2.cvtColor(pil_to_bgr(c_rf), cv2.COLOR_BGR2GRAY))
-        if g_in.shape != g_rf.shape:
-            g_rf = cv2.resize(g_rf, (g_in.shape[1], g_in.shape[0]), interpolation=cv2.INTER_AREA)
-        # 1px registration jitter tolerance: compare against darkest pixel in 3x3 of reference
-        g_rf_tol = cv2.erode(g_rf, k3)
-        extra = (g_rf_tol.astype(np.int16) - g_in.astype(np.int16)) > 35
+        b_in = pil_to_bgr(c_in)
+        b_rf = pil_to_bgr(c_rf)
+        if b_in.shape[:2] != b_rf.shape[:2]:
+            b_rf = cv2.resize(b_rf, (b_in.shape[1], b_in.shape[0]), interpolation=cv2.INTER_AREA)
+        # 1px registration jitter tolerance per channel: catches black, blue, purple, AND red pen on salmon paper
+        b_rf_tol = cv2.erode(b_rf, k3)
+        diff_max = np.max(np.clip(b_rf_tol.astype(np.int16) - b_in.astype(np.int16), 0, 255), axis=2)
+        extra = diff_max > 38
         scores[o.value] = round(float(extra.mean()), 4)
     return scores
 

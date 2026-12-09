@@ -32,13 +32,7 @@ identify:
   - HMIPV
   - HOSPITAL MATERNO INFANTIL PRESIDENTE VARGAS
 reference_image: br_hmipv_v1_ref.png
-dropout_colors:
-- name: salmon_shading
-  h:
-  - 170
-  - 14
-  s_min: 35
-  v_min: 170
+dropout_colors: []
 fields:
 - key: form.barcode_number
   label: Number printed under the barcode at bottom right
@@ -94,6 +88,7 @@ fields:
   label: MÃE
   type: name
   style: comb
+  hint: Read each comb box literally letter by letter; do NOT guess or autocorrect a surname into a more common name (e.g. Souza/Silva).
   roi:
   - 0.116
   - 0.354
@@ -194,7 +189,7 @@ fields:
 - key: baby.twins
   label: GÊMEOS
   type: multi_choice
-  hint: S = yes, N = no; I / II / III = which twin. Return every marked option.
+  hint: 'Boxes left to right are [S] (yes), [I], [II], [III], [N] (no). An X, circle, or strikethrough on [N] means SELECTED (return ["no"]), NOT cancelled. Return every marked box.'
   options:
   - value: 'yes'
     label: S
@@ -239,6 +234,7 @@ fields:
 - key: baby.premature
   label: PREMATURO
   type: choice
+  hint: 'Two boxes side by side: LEFT box is [S] (yes), RIGHT box is [N] (no). An X or circle on [N] means "no" (selected), NOT cancelled.'
   options:
   - value: 'yes'
     label: S
@@ -372,6 +368,7 @@ fields:
 - key: mother.corticoid_last_15d
   label: A MÃE USOU CORTICÓIDE NA ÚLTIMA QUINZENA DE GESTAÇÃO?
   type: choice
+  hint: 'Two boxes side by side: LEFT box is [S] (yes), RIGHT box is [N] (no). An X or circle on [N] means "no" (selected); on [S] means "yes".'
   options:
   - value: 'yes'
     label: S

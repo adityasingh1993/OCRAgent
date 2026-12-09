@@ -27,11 +27,7 @@ from ..vision.image_ops import apply_dropout, binarize, crop_norm, enhance_contr
 log = logging.getLogger(__name__)
 
 
-def _blank_has_evidence(previous, retry, f, t, aligned, reference):
-    if f.type in CHOICES:
-        return any(source.reader.startswith("marks:") and source.value is not None
-                   and compare_key(source.value, f) == compare_key(retry.value, f)
-                   for source in previous.sources)
+def _has_new_ink(f, t, aligned, reference):
     if aligned is None or reference is None or not f.roi:
         return False
     area = Option(value=f.key, label=f.label, roi=f.roi)
@@ -43,6 +39,25 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
                            s: Settings, previous: FieldResult, *, aligned: Image.Image | None = None,
                            reference: Image.Image | None = None) -> FieldResult:
     printed_label = s.adjudicator.printed_label_retry
+    previous_key = compare_key(previous.value, f)
+    has_valid_value = previous.value is not None and not previous.errors and not validate_field(previous.value, f)
+    corroboration = {
+        compare_key(source.value, f) for source in previous.sources
+        if source.reader.startswith(("marks:", "ocr:")) and source.value is not None
+    }
+    # Only ask for a reread if at least one different answer could pass the replacement rules.
+    if printed_label and has_valid_value and (len(corroboration) != 1 or previous_key in corroboration):
+        return previous
+    blank_choice = printed_label and previous.value is None and f.type in CHOICES
+    if blank_choice:
+        marked = {compare_key(src.value, f) for src in previous.sources
+                  if src.reader.startswith("marks:") and src.value is not None}
+        if not marked:
+            return previous
+    elif printed_label and previous.value is None and not _has_new_ink(f, t, aligned, reference):
+        previous.flags.append("field_retry_insufficient_ink")
+        return previous
+
     candidate = read_field_on_page(vlm, page, t, f, s.reading.max_tokens_crop, printed_label)
     if candidate is None:
         return previous
@@ -50,23 +65,14 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
         return previous
     retry = reconcile(f, [candidate], t, s)
     sources = previous.sources + retry.sources
-    previous_key = compare_key(previous.value, f)
     retry_key = compare_key(retry.value, f)
-    has_valid_value = previous.value is not None and not previous.errors and not validate_field(previous.value, f)
-    corroboration = {
-        compare_key(source.value, f) for source in previous.sources
-        if source.reader.startswith(("marks:", "ocr:")) and source.value is not None
-    }
     if (candidate.raw in (None, "", []) or candidate.unsure or retry.value is None
             or retry.errors or "cancelled" in retry.flags or retry_key == previous_key
-            or (has_valid_value and corroboration != {retry_key})):
+            or (has_valid_value and corroboration != {retry_key})
+            or (blank_choice and retry_key not in marked)):
         previous.sources = sources
         return previous
 
-    if printed_label and previous.value is None and not _blank_has_evidence(previous, retry, f, t, aligned, reference):
-        previous.sources = sources
-        previous.flags.append("field_retry_insufficient_ink")
-        return previous
     retry.sources = sources
     retry.bbox = previous.bbox
     retry.status = "low_confidence"

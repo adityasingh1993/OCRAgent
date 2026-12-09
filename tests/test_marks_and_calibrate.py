@@ -298,11 +298,14 @@ def test_printed_label_retry_checks_visible_ink():
     reference = page.copy()
     blank = retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference)
     assert blank.value is None
-    prompt = vlm.generate_json.call_args.args[0]
-    assert f.label in prompt and f.key not in prompt
+    vlm.generate_json.assert_not_called()
     ImageDraw.Draw(page).line((20, 50, 80, 50), fill="black", width=5)
     filled = retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference)
     assert filled.value == "Ana"
+    prompt = vlm.generate_json.call_args.args[0]
+    assert f.label in prompt and f.key not in prompt
+    assert retry_whole_page_field(page, t, f, vlm, s, filled) is filled
+    vlm.generate_json.assert_called_once()
     vlm.generate_json.return_value = {"status": "uncertain", "value": "Guess"}
     assert retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference).value is None
 

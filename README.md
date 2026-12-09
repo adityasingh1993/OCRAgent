@@ -142,6 +142,8 @@ Use fresh extraction JSON for calibration. Older JSON contributes only fields al
 
 ### Experimental whole-page field retries
 
+Printed-label retries skip requests when the existing replacement rules would reject every possible new answer. Valid readings need a distinct, unambiguous alternative from the mark detector or OCR. Blank fields need visible ink or an existing option mark before the model is called.
+
 Use `ocragent extract /path/to/forms --mode fast --printed-label-retry --out outputs/printed_label` to test the printed-label prompt after extraction. It requires a `found` response. Filling a blank text field requires a registered reference and at least 1.5% changed pixels in the field area. Filling a blank choice requires a matching mark reading. The threshold is experimental.
 
 ```bash

@@ -21,7 +21,7 @@ class OpenAISettings(BaseModel):
 
 
 class ModelSettings(BaseModel):
-    primary: str = "mlx-community/Qwen3-VL-8B-Instruct-8bit"
+    primary: str = "mlx-community/Qwen3.5-9B-8bit"
     escalation: Optional[str] = None
     ocr: Optional[str] = None
     ocr_prompt: str = "OCR:"

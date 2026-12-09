@@ -16,12 +16,12 @@ openai:
   timeout_s: 600
 
 models:
-  # main reader (whole page + crops). 8-bit is a good quality/speed trade-off on 64 GB.
-  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
-  # escalation reader / adjudicator for disagreements (set to null to disable)
-  escalation: mlx-community/Qwen3-VL-32B-Instruct-4bit
+  # main reader (whole page + crops). Shared by fast, accurate and max.
+  primary: mlx-community/Qwen3.5-9B-8bit
+  # Set to null to reuse the primary model for adjudication.
+  escalation: null
   # independent OCR specialist for text crops (set to null to disable)
-  ocr: mlx-community/PaddleOCR-VL-8bit
+  ocr: null
   # prompt PaddleOCR-VL expects
   ocr_prompt: "OCR:"
 

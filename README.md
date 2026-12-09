@@ -25,7 +25,7 @@ Document (PDF / TIFF / HEIC / JPG / PNG, any rotation)
 3. Multi-Reader Extraction
   ├── Reader A: Whole-page VLM pass (N votes: greedy + sampled)
   ├── Reader B: High-res per-field crop VLM pass (with HSV printed-ink colour dropout)
-  ├── Reader C: Independent OCR specialist (PaddleOCR-VL) on text crops [max mode]
+  ├── Reader C: Independent OCR specialist (PaddleOCR-VL) on text crops [optional in max mode]
   └── Reader D: Classical CV mark/ink detector on option boxes & empty fields
   │
   ▼
@@ -38,7 +38,7 @@ Document (PDF / TIFF / HEIC / JPG / PNG, any rotation)
   ├── independent families agree + valid ──► status = "verified"
   │
   ▼ (disagreement / validator error / overwrite uncertainty)
-5. Escalation & Adjudication (`ladder` or bounded `react` agent with zoom/dropout/binarize/32B model)
+5. Escalation & Adjudication (`ladder` or bounded `react` agent with zoom/dropout/binarize/model review)
   │
   ▼
 Output JSON (`data` flat map + per-field `status`, `confidence`, `alternatives`, `flags`, `sources`)
@@ -62,7 +62,7 @@ All templates map local labels onto one shared canonical key dictionary ([`schem
 
 ---
 
-## Quick Start on Apple Silicon Mac (M3 / M4, 64 GB — Recommended)
+## Quick Start on Apple Silicon Mac
 
 ### 1. Install
 ```bash
@@ -76,12 +76,9 @@ pip install -e ".[mlx,dev]"
 ```
 
 ### 2. Verify environment & models
-Default [`config/settings.yaml`](config/settings.yaml) is pre-configured for a **64 GB Apple Silicon Mac** using `mlx`:
-- **Primary VLM:** `mlx-community/Qwen3-VL-8B-Instruct-8bit` (~10 GB)
-- **Escalation VLM:** `mlx-community/Qwen3-VL-32B-Instruct-4bit` (~20 GB)
-- **Independent OCR specialist:** `mlx-community/PaddleOCR-VL-8bit` (~1 GB)
+Default [`config/settings.yaml`](config/settings.yaml) uses `mlx-community/Qwen3.5-9B-8bit` for all three modes. Max reuses the primary model for adjudication. The separate OCR reader is disabled. In-process MLX requests disable thinking to keep the response budget available for extraction.
 
-> **Model variant tip:** Always use **`-Instruct`** checkpoints (never `-Thinking` checkpoints) for form extraction. Thinking checkpoints spend thousands of tokens reasoning field-by-field and can exhaust context windows before emitting the JSON payload.
+For an existing installation, activate the virtual environment and run `python -m pip install -U -e ".[mlx]"`. Check `config/settings.local.yaml` or `OCRAGENT_SETTINGS` for overrides that still select older models.
 
 Run the health check (downloads models from Hugging Face on first run):
 ```bash
@@ -94,7 +91,7 @@ ocragent template check
 Place your images / PDFs / TIFFs in a local folder (note: `dataset/`, `outputs/`, `groundtruth/`, `assets/`, and image files are git-ignored so patient data is never committed):
 
 ```bash
-# Maximum accuracy mode (3 page votes + crop verification + OCR + 32B escalation)
+# Maximum accuracy mode (3 page votes + crop verification + same-model adjudication)
 ocragent extract /path/to/forms --out outputs --mode max -v
 
 # Faster modes:
@@ -161,9 +158,9 @@ OCRAgent reuses the prepared page image across retries. Ollama and other HTTP ba
 
 Any OpenAI-compatible vision server works via `backend: openai`. Create `config/settings.local.yaml` (git-ignored):
 
-**Option A — Separate `mlx_vlm.server` ports (recommended on 64 GB Mac to keep all models hot in memory with zero reload swaps):**
+**Option A — Separate `mlx_vlm.server` ports (optional multi-model setup for machines with enough memory):**
 ```bash
-# Terminal 1 (primary 8B)
+# Terminal 1 (primary 9B)
 mlx_vlm.server --port 8111
 # Terminal 2 (OCR specialist)
 mlx_vlm.server --port 8112
@@ -179,7 +176,7 @@ openai:
   escalation_url: http://localhost:8113/v1
   api_key: local
 models:
-  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
+  primary: mlx-community/Qwen3.5-9B-8bit
   ocr: mlx-community/PaddleOCR-VL-8bit
   escalation: mlx-community/Qwen3-VL-32B-Instruct-4bit   # or null
 mode: max
@@ -192,7 +189,7 @@ openai:
   base_url: http://localhost:8111/v1   # or http://localhost:11434/v1 for Ollama
   api_key: local
 models:
-  primary: mlx-community/Qwen3-VL-8B-Instruct-8bit
+  primary: mlx-community/Qwen3.5-9B-8bit
   escalation: null
   ocr: null
 mode: accurate
@@ -277,8 +274,8 @@ Adding a hospital or region requires **no model retraining**—only a YAML templ
       "flags": ["overwritten"],
       "errors": [],
       "sources": [
-        {"reader": "page:Qwen3-VL-8B#0", "value": 29, "raw": "29"},
-        {"reader": "crop:Qwen3-VL-8B#0", "value": 29, "raw": "29"}
+        {"reader": "page:Qwen3.5-9B-8bit#0", "value": 29, "raw": "29"},
+        {"reader": "crop:Qwen3.5-9B-8bit#0", "value": 29, "raw": "29"}
       ],
       "bbox": [0.11, 0.19, 0.21, 0.24]
     }

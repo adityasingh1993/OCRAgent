@@ -342,7 +342,7 @@ def test_mlx_cache_reuses_image_file_and_features_for_one_page(monkeypatch):
     monkeypatch.setitem(sys.modules, "mlx_vlm", mlx)
     monkeypatch.setitem(sys.modules, "mlx_vlm.prompt_utils", prompt_utils)
     monkeypatch.setattr("ocragent.llm.mlx_backend._load", lambda _: (None, None, None))
-    vlm = MLXVLM("test")
+    vlm = MLXVLM(Settings().models.primary)
 
     first = Image.new("RGB", (10, 10), "white")
     with vlm.cache_image(first):
@@ -355,6 +355,7 @@ def test_mlx_cache_reuses_image_file_and_features_for_one_page(monkeypatch):
     with vlm.cache_image(second):
         vlm.generate("three", [second])
 
+    assert prompt_utils.apply_chat_template.call_args.kwargs["enable_thinking"] is False
     one, two, three = mlx.generate.call_args_list
     assert one.args[3] == two.args[3] != three.args[3]
     assert one.kwargs["vision_cache"] is two.kwargs["vision_cache"]

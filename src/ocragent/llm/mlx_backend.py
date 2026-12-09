@@ -1,7 +1,7 @@
 """In-process Apple Silicon backend using mlx-vlm.
 
-Models are loaded lazily and cached, so primary / escalation / OCR models can share
-one process (all fit in 64 GB unified memory).
+Models are loaded lazily and cached by model ID within
+one process.
 """
 from __future__ import annotations
 
@@ -68,7 +68,9 @@ class MLXVLM(VLM):
         full_prompt = f"{system}\n\n{prompt}" if system else prompt
         if json_mode:
             full_prompt += "\n\nRespond with JSON only."
-        formatted = apply_chat_template(processor, config, full_prompt, num_images=len(images))
+        # Keep Qwen3.5's reasoning from consuming the OCR response budget.
+        options = {"enable_thinking": False} if "qwen3.5" in self.model_id.lower() else {}
+        formatted = apply_chat_template(processor, config, full_prompt, num_images=len(images), **options)
 
         tmp_paths = []
         image_paths = []

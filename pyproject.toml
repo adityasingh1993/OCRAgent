@@ -20,7 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Apple Silicon local inference
-mlx = ["mlx-vlm>=0.3.11; sys_platform == 'darwin'"]
+mlx = ["mlx-vlm>=0.4.3; sys_platform == 'darwin'"]
 dev = ["pytest>=8.2"]
 
 [project.scripts]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-step setup for Apple Silicon Mac (M3/M4, 64 GB recommended).
+# One-step setup for Apple Silicon Mac.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

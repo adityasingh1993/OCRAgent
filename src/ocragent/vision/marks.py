@@ -184,14 +184,19 @@ def read_marks(page: Image.Image, field_spec: FieldSpec, dropout: list[DropoutCo
     second = ranked[1][1] if len(ranked) > 1 else 0.0
     if top_v < on_thresh:
         return MarkResult([], scores, top_v < (on_thresh - margin / 2), cprobs, "cnn")
-    if (top_v - second) < 0.05:  # near-tie between two options (e.g. shaded S/N or circle bleed)
-        if reference is not None:
-            diffs = _ref_diff_scores(page, reference, opts, dropout)
-            dranked = sorted(diffs.items(), key=lambda kv: kv[1], reverse=True)
-            dk, dv = dranked[0]
-            d2 = dranked[1][1] if len(dranked) > 1 else 0.0
+    if len(opts) >= 2 and top_v - second < margin and reference is not None:
+        # A cross is concentrated inside the box. A circle can sit entirely outside it.
+        pads = (0.06, 0.0, 0.25) if "circle" in (mark_semantics or []) else (0.06,)
+        evidence = []
+        for pad in pads:
+            diffs = _ref_diff_scores(page, reference, opts, dropout, pad=pad)
+            (dk, dv), (_, d2) = sorted(diffs.items(), key=lambda kv: kv[1], reverse=True)[:2]
+            evidence.append((dk, dv, d2, diffs))
+        if len({row[0] for row in evidence}) == 1:
+            dk, dv, d2, diffs = max(evidence, key=lambda row: row[1] - row[2])
             if dv >= 0.07 and dv >= max(d2 + 0.04, d2 * 1.45):
                 return MarkResult([dk], diffs, dv >= d2 * 2.0, cprobs, "ref_diff")
+    if top_v - second < 0.05:
         return None
     return MarkResult([top_k], scores, (top_v - second) >= margin, cprobs, "cnn")
 

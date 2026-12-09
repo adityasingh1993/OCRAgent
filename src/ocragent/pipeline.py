@@ -139,8 +139,12 @@ class Pipeline:
                         if s.mode == "fast" and mr.confident and mr.method in ("cnn", "ref_diff"):
                             # Prefer a decisive read of the registered option boxes over a single page guess.
                             w = 1.15
+                        decisive = (mr.confident and mr.method in ("cnn", "ref_diff")
+                                    and bool(mr.selected) and val not in (False, None)
+                                    and all(o.roi for o in f.options))
                         cands[f.key].append(Candidate(f"marks:{mr.method}", "marks", val, weight=w,
-                                                      meta={"scores": mr.scores, "probs": mr.class_probs}))
+                                                      meta={"scores": mr.scores, "probs": mr.class_probs,
+                                                            "decisive": decisive}))
                 elif f.roi and f.style != "printed":
                     chk_crop = field_crop(work, f.roi, 0.0)
                     if t.dropout_colors and not pg.bilevel:
@@ -163,9 +167,9 @@ class Pipeline:
                 located = locate_fields_batch(m.primary, work, t, unlocated, s.reading.grounding_coords,
                                               s.reading.max_page_side, chunk_size=s.reading.page_chunk_size)
                 boxes.update(located)
-            crop_w = 1.0 if (registered and f.roi) else 0.75
-            crop_pad = s.reading.crop_padding if (registered and f.roi) else max(s.reading.crop_padding, 0.4)
             for f in need_fields:
+                crop_w = 1.0 if (registered and f.roi) else 0.75
+                crop_pad = s.reading.crop_padding if (registered and f.roi) else max(s.reading.crop_padding, 0.4)
                 box = boxes[f.key] or locate_field(m.primary, work, t, f, s.reading.grounding_coords,
                                                    s.reading.max_page_side)
                 if not box:
@@ -187,7 +191,7 @@ class Pipeline:
             if m.escalation is not None or registered:
                 for f in fields:
                     r = results[f.key]
-                    if r.status != "low_confidence" or not boxes.get(f.key):
+                    if r.status != "low_confidence" or not boxes.get(f.key) or "decisive_mark" in r.flags:
                         continue
                     if s.adjudicator.strategy == "react":
                         extra = ReActAdjudicator(work, boxes[f.key], t, f, m, s).run(cands[f.key], r.errors)
@@ -200,11 +204,12 @@ class Pipeline:
 
         # 5) cross-field rules (flag, never auto-fix)
         values = {k: r.value for k, r in results.items()}
-        violations = check_rules(values, t)
+        violations = check_rules(values, t, s.decision.max_collection_age_days)
         if s.adjudicator.retry_enabled:
             tic = time.time()
             rule_fields = {key for violation in violations for key in violation["fields"]}
-            retry_fields = [f for f in fields if results[f.key].status == "low_confidence" or f.key in rule_fields]
+            retry_fields = [f for f in fields if "decisive_mark" not in results[f.key].flags
+                            and (results[f.key].status == "low_confidence" or f.key in rule_fields)]
             if retry_fields:
                 retry_image = resize_max(work, s.reading.max_page_side)
                 with m.primary.cache_image(retry_image):
@@ -212,7 +217,7 @@ class Pipeline:
                         results[f.key] = retry_whole_page_field(
                             retry_image, t, f, m.primary, s, results[f.key], aligned=work, reference=ref_img)
                 values = {k: r.value for k, r in results.items()}
-                violations = check_rules(values, t)
+                violations = check_rules(values, t, s.decision.max_collection_age_days)
             timings["whole_page_retry"] = time.time() - tic
         for v in violations:
             for k in v["fields"]:

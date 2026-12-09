@@ -19,7 +19,7 @@ from ..output import FieldResult
 from ..readers import prompts
 from ..readers.readers import Candidate, read_crop, read_field_on_page, read_ocr
 from ..reconcile import reconcile
-from ..templates.model import CHOICES, FieldSpec, Option, Template
+from ..templates.model import CHOICES, FieldSpec, FieldType, Option, Template
 from ..vision.marks import _ref_diff_scores
 from ..validate import compare_key, normalize, validate_field
 from ..vision.image_ops import apply_dropout, binarize, crop_norm, enhance_contrast, upscale_crop
@@ -45,6 +45,10 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
         compare_key(source.value, f) for source in previous.sources
         if source.reader.startswith(("marks:", "ocr:")) and source.value is not None
     }
+    if printed_label and f.type == FieldType.date and "disputed_date" in previous.flags:
+        # A reread may support an existing alternative but cannot clear the dispute.
+        corroboration = {compare_key(v, f) for v in previous.alternatives
+                         if v and not validate_field(v, f)}
     # Only ask for a reread if at least one different answer could pass the replacement rules.
     if printed_label and has_valid_value and (len(corroboration) != 1 or previous_key in corroboration):
         return previous
@@ -78,6 +82,8 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
     retry.status = "low_confidence"
     retry.verification_eligible = False
     retry.flags.append("field_retry_accepted")
+    if "disputed_date" in previous.flags:
+        retry.flags.append("disputed_date")
     seen = {retry_key}
     for value in [previous.value, *previous.alternatives]:
         key = compare_key(value, f)

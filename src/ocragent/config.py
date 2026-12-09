@@ -40,6 +40,7 @@ class ReadingSettings(BaseModel):
 
 
 class DecisionSettings(BaseModel):
+    max_collection_age_days: int | None = Field(default=30, ge=0)
     verified_min_share: float = 0.75
     verified_min_families: int = 2
     strict_checksums: bool = True

@@ -44,7 +44,7 @@ def extract(
     verbose: bool = typer.Option(False, "-v"),
     whole_page_retry: bool = typer.Option(False, "--whole-page-retry",
                                          help="Experimental single-field rereads using the whole page"),
-    printed_label_retry: bool = typer.Option(False, "--printed-label-retry",
+    printed_label_retry: Optional[bool] = typer.Option(None, "--printed-label-retry/--no-printed-label-retry",
                                             help="Retry using printed labels and check blank fields for ink"),
 ):
     """Extract key-value JSON from forms."""
@@ -53,8 +53,10 @@ def extract(
     from .pipeline import Pipeline
 
     s = _settings(config, backend, mode, primary, whole_page_retry)
-    if printed_label_retry:
-        s.adjudicator.printed_label_retry = True
+    if printed_label_retry is not None:
+        s.adjudicator.printed_label_retry = printed_label_retry
+    elif whole_page_retry:
+        s.adjudicator.printed_label_retry = False
     pipe = Pipeline(s)
     out.mkdir(parents=True, exist_ok=True)
     summary = []

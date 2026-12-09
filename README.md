@@ -137,9 +137,13 @@ Writes `outputs/eval_report.md`, `outputs/errors.csv`, and `outputs/calibration_
 
 Use fresh extraction JSON for calibration. Older JSON contributes only fields already marked `verified`. A fitted threshold above 1 disables verification for a category when the calibration sample cannot meet the requested precision. Review held-out precision and coverage before applying thresholds.
 
-### Experimental whole-page field retries
+### Reconciling readings and retrying uncertain fields
 
-Printed-label retries skip requests when the existing replacement rules would reject every possible new answer. Valid readings need a distinct, unambiguous alternative from the mark detector or OCR. Blank fields need visible ink or an existing option mark before the model is called.
+On a registered form, a confident positive CNN or reference-difference reading with complete option coordinates takes priority. OCRAgent retains conflicting readings for review and skips escalation and retries for these marks. The page reads share one vote. Crops, escalation tools and agent decisions from the same model share one additional vote. A separate OCR model has up to 0.8 votes.
+
+Conflicting valid dates stay unverified. The default `decision.max_collection_age_days` setting flags both dates for review when collection is more than 30 days after birth. This is a configurable data-quality check. It does not infer a replacement date. Set it to `null` to disable the interval check.
+
+The shipped configuration enables `adjudicator.printed_label_retry`. Use `--no-printed-label-retry` to disable it. A retry asks about one printed label on the whole page. Valid readings need a distinct alternative supported by the mark detector or OCR. For disputed dates the reread can select a single existing alternative and the field remains flagged. Blank fields need visible ink or an existing option mark before the model is called.
 
 Use `ocragent extract /path/to/forms --mode fast --printed-label-retry --out outputs/printed_label` to test the printed-label prompt after extraction. It requires a `found` response. Filling a blank text field requires a registered reference and at least 1.5% changed pixels in the field area. Filling a blank choice requires a matching mark reading. The threshold is experimental.
 
@@ -148,7 +152,7 @@ ocragent extract /path/to/forms --mode fast --whole-page-retry --out outputs/who
 ocragent extract /path/to/forms --mode accurate --whole-page-retry --out outputs/accurate_whole_page_retry
 ```
 
-OCRAgent first runs the selected mode on recognized forms, including crop verification and adjudication in `accurate` mode. The primary model then receives one request for each field that is still low confidence. Each request shows the whole page and asks for only that field. A nonblank, valid response that the model did not mark uncertain can fill a missing or invalid value. Replacing a valid value requires agreement with existing mark-detector or OCR evidence, with no conflicting evidence from those readers. The result stays low confidence and retains the earlier readings. Set `adjudicator.whole_page_retry: true` to enable the add-on in YAML.
+The explicit `--whole-page-retry` flag selects the alternative generic prompt. To use it in YAML, set `adjudicator.whole_page_retry` to `true` and `adjudicator.printed_label_retry` to `false`. Both retry modes run after the selected extraction mode, retain earlier readings and keep replacements at low confidence.
 
 OCRAgent reuses the prepared page image across retries. Ollama and other HTTP backends still receive the image with each request. MLX reuses one temporary image file per page and shares a vision feature cache across retries when the installed MLX-VLM version supports it.
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 from typing import Any
 
 from .config import Settings
@@ -12,6 +13,33 @@ from .validate import CHECKSUM_VALIDATORS, compare_key, normalize, validate_fiel
 from .validate.validators import NAME_DIGIT_ERROR
 
 EMPTY = "∅"
+
+
+def _bounded_votes(cands: list[Candidate], s: Settings) -> list[Candidate]:
+    """Keep one page budget and one close-up budget per model, even after ReAct loops."""
+    primary = s.models.primary
+    escalation = s.models.escalation or primary
+    buckets = {
+        "page": ("page", primary), "crop": ("detail", primary),
+        "escalation": ("detail", escalation), "agent": ("detail", escalation),
+        "ocr": ("detail" if s.models.ocr in (primary, escalation) else "ocr", s.models.ocr),
+    }
+    totals = defaultdict(float)
+    for c in cands:
+        if c.family in buckets:
+            totals[buckets[c.family]] += c.weight
+    out = []
+    for c in cands:
+        if c.family not in buckets:
+            out.append(c)
+            continue
+        bucket = buckets[c.family]
+        cap = 0.8 if bucket[0] == "ocr" else 1.0
+        family = c.family
+        if bucket[0] == "detail":
+            family = "crop" if bucket[1] == primary else "escalation"
+        out.append(replace(c, family=family, weight=c.weight * cap / max(totals[bucket], cap)))
+    return out
 
 
 def _is_cancelled(c: Candidate, f: FieldSpec, t: Template) -> bool:
@@ -29,15 +57,25 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
 
     groups: dict[str, dict] = defaultdict(lambda: {"w": 0.0, "fams": set(), "cands": [], "norm": None, "err": None})
     total_w = 0.0
-    for c in cands:
+    preferred = None
+    crop_keys = set()
+    for original, c in zip(cands, _bounded_votes(cands, s)):
         if _is_cancelled(c, f, t):
             nv, err = (False if f.type == FieldType.checkbox else None), None
         else:
             nv, err = normalize(c.raw, f, t, s.output.text_case)
         key = compare_key(nv, f) if err is None or nv is not None else compare_key(c.raw, f)
         g = groups[key]
+        if (f.type in CHOICES and c.family == "marks" and c.meta.get("decisive")
+                and nv is not None and not err):
+            preferred = key
         g["w"] += c.weight
-        g["fams"].add(c.family)
+        if original.family == "crop":
+            crop_keys.add(key)
+        # Same-model follow-ups may influence the value, but cannot stand in
+        # for a corroborating direct crop when it disagrees with the page.
+        if c.family != "crop" or original.family == "crop":
+            g["fams"].add(c.family)
         g["cands"].append(c)
         if g["norm"] is None or (g["err"] and not err):
             g["norm"], g["err"] = nv, err
@@ -50,11 +88,16 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
 
     def rank(item):
         k, g = item
-        # valid non-error readings beat invalid ones; then weight, #families, non-empty on ties
-        return (g["valid"], round(g["w"], 6), len(g["fams"]), k != EMPTY)
+        # Prefer valid readings, then decisive marks, weighted agreement and family count.
+        # Boxed identifiers benefit from the larger individual digits in the crop.
+        boxed = (f.style == "comb" and f.type in (FieldType.id, FieldType.postcode)
+                 and k != EMPTY and crop_keys == {k})
+        return (g["valid"], k == preferred, round(g["w"], 6), len(g["fams"]), k != EMPTY, boxed)
 
     ordered = sorted(groups.items(), key=rank, reverse=True)
     win_key, win = ordered[0]
+    if win_key == preferred and win["valid"]:
+        res.flags.append("decisive_mark")
     share = win["w"] / total_w if total_w else 0.0
     fams = win["fams"]
 
@@ -104,6 +147,10 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
         category_threshold = d.category_min_confidence.get(field_category(f.type), 0.0)
         if res.verification_eligible and res.confidence >= category_threshold:
             res.status = "verified"
+    if f.type == FieldType.date and sum(k != EMPTY and g["valid"] for k, g in ordered) > 1:
+        res.flags.append("disputed_date")
+        res.status = "low_confidence"
+        res.verification_eligible = False
     if NAME_DIGIT_ERROR in verrs:
         res.value = None
     return res

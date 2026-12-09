@@ -46,11 +46,13 @@ reading:
   grounding_coords: rel1000   # Qwen3-VL emits bboxes in 0..1000 relative coords
 
 decision:
+  max_collection_age_days: 30  # review only, null disables the interval warning
   verified_min_share: 0.75    # weighted vote share of the winner
   verified_min_families: 2    # independent reader families that must agree
   strict_checksums: true      # failed CPF/CNS checksum => low_confidence
 
 adjudicator:
+  printed_label_retry: true   # selective whole-page reread after reconciliation
   strategy: ladder            # ladder (deterministic) | react (agentic, experimental)
   max_steps: 4
 

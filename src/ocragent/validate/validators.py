@@ -92,9 +92,19 @@ _OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, "==": lambda a, b:
         "!=": lambda a, b: a != b, ">": lambda a, b: a > b, "<": lambda a, b: a < b}
 
 
-def check_rules(values: dict[str, Any], template: Template) -> list[dict]:
+def check_rules(values: dict[str, Any], template: Template, max_collection_age_days: int | None = None) -> list[dict]:
     """Evaluate `a OP b` rules on normalised values. Skips rules with missing operands."""
     out = []
+    birth, collection = "baby.birth_date", "specimen.collection_date"
+    if max_collection_age_days is not None and values.get(birth) and values.get(collection):
+        try:
+            age = (dt.date.fromisoformat(values[collection]) - dt.date.fromisoformat(values[birth])).days
+        except (TypeError, ValueError):
+            pass  # malformed dates are handled by field validation
+        else:
+            if age > max_collection_age_days:
+                out.append({"rule": "collection_age_days", "fields": [birth, collection],
+                            "error": f"Collection {age} days after birth exceeds review limit of {max_collection_age_days}"})
     for rule in template.rules:
         m = _RULE.match(rule)
         if not m:

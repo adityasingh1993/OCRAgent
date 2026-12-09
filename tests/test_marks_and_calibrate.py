@@ -195,6 +195,31 @@ def test_fast_mark_reading_disagreement(monkeypatch, tmp_path, confident, method
     assert result.fields[f.key].status == "low_confidence"
 
 
+@pytest.mark.parametrize("method", ["cnn", "ref_diff"])
+@pytest.mark.parametrize("mode", ["accurate", "max"])
+def test_clear_registered_mark_blocks_escalation_and_retry(monkeypatch, tmp_path, mode, method):
+    roi = [.1, .1, .5, .5]
+    f = FieldSpec(key="k", label="K", type=FieldType.choice, roi=roi, options=[
+        Option(value="yes", label="S", roi=roi), Option(value="no", label="N", roi=[.5,.1,.9,.5])])
+    t = Template(id="t", name="t", country="BR", locale="pt-BR", fields=[f])
+    page = Image.new("RGB", (100, 100), "white")
+    reg = Registration(True, 0, 50, .9, page, None)
+    monkeypatch.setattr("ocragent.pipeline.identify", lambda *args: Identification(t, "registration", 1, 0, reg))
+    monkeypatch.setattr("ocragent.pipeline.read_page", Mock(return_value=[{"k": Candidate("page:x", "page", "S")}]))
+    monkeypatch.setattr("ocragent.pipeline.read_crop", Mock(return_value=[Candidate("crop:x", "crop", "S")]))
+    monkeypatch.setattr("ocragent.pipeline.read_marks", Mock(return_value=MarkResult(["no"], {"no": .96}, True, method=method)))
+    ladder, retry = Mock(), Mock()
+    monkeypatch.setattr("ocragent.pipeline.ladder", ladder)
+    monkeypatch.setattr("ocragent.pipeline.retry_whole_page_field", retry)
+    s = Settings.model_validate({"mode": mode, "adjudicator": {"printed_label_retry": True}})
+    pipe = Pipeline(s, ModelSet(Mock(spec=VLM), None, None), TemplateRegistry(tmp_path))
+    result = pipe.process_page(PageImage(page, "test.png"))
+    assert result.data["k"] == "no" and result.fields["k"].status == "low_confidence"
+    assert "decisive_mark" in result.fields["k"].flags
+    ladder.assert_not_called()
+    retry.assert_not_called()
+
+
 def test_whole_page_retry_updates_only_usable_reads(monkeypatch, tmp_path):
     t = Template(id="t", name="t", country="US", locale="en-US", fields=[
         FieldSpec(key="name", label="Name", type=FieldType.name),
@@ -284,6 +309,41 @@ def test_whole_page_retry_requires_corroboration_to_replace_valid_value(sources,
     result = retry_whole_page_field(Image.new("RGB", (20, 20)), t, f, vlm, Settings(), previous)
     assert result.value == expected and result.status == "low_confidence"
     assert result.sources[-1].reader == "field_retry:test#0"
+
+
+def test_disputed_date_retry_requires_existing_alternative():
+    f = FieldSpec(key="baby.birth_date", label="DOB", type=FieldType.date)
+    t = Template(id="t", name="t", country="BR", locale="pt-BR", fields=[f])
+    s = Settings.model_validate({"adjudicator": {"printed_label_retry": True}})
+    previous = reconcile(f, [Candidate("page:a", "page", "02/08/2025", .1),
+                             Candidate("crop:a", "crop", "02/08/2024")], t, s)
+    page = Image.new("RGB", (20, 20))
+    vlm = Mock(spec=VLM)
+    vlm.name = "test"
+    vlm.generate_json.side_effect = [{"status": "found", "value": "02/08/2023"},
+                                     {"status": "found", "value": "02/08/2025"}]
+    assert retry_whole_page_field(page, t, f, vlm, s, previous) is previous
+    result = retry_whole_page_field(page, t, f, vlm, s, previous)
+    assert result.value == "2025-08-02" and "disputed_date" in result.flags
+    assert result.status == "low_confidence" and not result.verification_eligible
+
+
+@pytest.mark.parametrize("contradiction", [False, True])
+def test_circle_evidence_requires_consistent_location(monkeypatch, contradiction):
+    f = FieldSpec(key="k", label="K", type=FieldType.choice, options=[
+        Option(value="yes", label="S", roi=[.1, .1, .4, .5]),
+        Option(value="no", label="N", roi=[.5, .1, .9, .5])])
+    page = Image.new("RGB", (100, 100), "white")
+    monkeypatch.setattr("ocragent.vision.marks._load_net", Mock(return_value=object()))
+    monkeypatch.setattr("ocragent.vision.marks.classify_patch", Mock(return_value={"circle": .99}))
+    scores = [{"yes": .09, "no": .12}, {"yes": .1 if contradiction else .02, "no": .06},
+              {"yes": .08, "no": .19}]
+    monkeypatch.setattr("ocragent.vision.marks._ref_diff_scores", Mock(side_effect=scores))
+    result = read_marks(page, f, [], mark_semantics=["circle"], reference=page)
+    if contradiction:
+        assert result is None
+    else:
+        assert result.method == "ref_diff" and result.confident and result.selected == ["no"]
 
 
 def test_printed_label_retry_checks_visible_ink():

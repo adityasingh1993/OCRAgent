@@ -18,7 +18,8 @@ app.add_typer(template_app, name="template")
 console = Console()
 
 
-def _settings(config: Optional[Path], backend: Optional[str], mode: Optional[str], primary: Optional[str]):
+def _settings(config: Optional[Path], backend: Optional[str], mode: Optional[str], primary: Optional[str],
+              whole_page_retry: bool = False):
     ov: dict = {}
     if backend:
         ov["backend"] = backend
@@ -26,6 +27,8 @@ def _settings(config: Optional[Path], backend: Optional[str], mode: Optional[str
         ov["mode"] = mode
     if primary:
         ov.setdefault("models", {})["primary"] = primary
+    if whole_page_retry:
+        ov["adjudicator"] = {"strategy": "whole_page_retry"}
     return load_settings(config, ov)
 
 
@@ -39,13 +42,15 @@ def extract(
     mode: Optional[str] = typer.Option(None, help="fast | accurate | max"),
     primary: Optional[str] = typer.Option(None, help="Override primary model id"),
     verbose: bool = typer.Option(False, "-v"),
+    whole_page_retry: bool = typer.Option(False, "--whole-page-retry",
+                                         help="Experimental single-field rereads using the whole page"),
 ):
     """Extract key-value JSON from forms."""
     logging.basicConfig(level=logging.INFO if verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     from .io import iter_inputs
     from .pipeline import Pipeline
 
-    s = _settings(config, backend, mode, primary)
+    s = _settings(config, backend, mode, primary, whole_page_retry)
     pipe = Pipeline(s)
     out.mkdir(parents=True, exist_ok=True)
     summary = []

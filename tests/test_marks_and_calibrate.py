@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import sys
+from contextlib import nullcontext
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock
 
 import cv2
@@ -15,6 +18,8 @@ from ocragent.eval.calibrate import calibrate
 from ocragent.identify import Identification
 from ocragent.io import PageImage
 from ocragent.llm import ModelSet, VLM
+from ocragent.llm.mlx_backend import MLXVLM
+from ocragent.llm.openai_compat import OpenAICompatVLM
 from ocragent.pipeline import Pipeline
 from ocragent.readers.readers import Candidate
 from ocragent.reconcile import reconcile
@@ -186,3 +191,87 @@ def test_fast_mark_reading_disagreement(monkeypatch, tmp_path, confident, method
     result = pipe.process_page(PageImage(page, "form.png"))
     assert result.fields[f.key].value == expected
     assert result.fields[f.key].status == "low_confidence"
+
+
+def test_whole_page_retry_updates_only_usable_reads(monkeypatch, tmp_path):
+    t = Template(id="t", name="t", country="US", locale="en-US", fields=[
+        FieldSpec(key="name", label="Name", type=FieldType.name),
+        FieldSpec(key="second", label="Second Name", type=FieldType.name),
+        FieldSpec(key="third", label="Third Name", type=FieldType.name),
+    ])
+    page = Image.new("RGB", (200, 100), "white")
+    registration = Registration(True, 0, 20, 0.9, page, None)
+    monkeypatch.setattr("ocragent.pipeline.identify", lambda *args: Identification(t, "registration", 1, 0, registration))
+    vlm = Mock(spec=VLM)
+    vlm.name = "test"
+    vlm.cache_image.return_value = nullcontext()
+    vlm.generate_json.side_effect = [
+        {"fields": {"name": "Original", "second": "Keep", "third": "Review"}},
+        {"v": "Revised"},
+        {"v": "Wrong5"},
+        {"v": "Guess", "u": True},
+    ]
+    settings = Settings.model_validate({"mode": "fast", "adjudicator": {"strategy": "whole_page_retry"}})
+    pipe = Pipeline(settings, ModelSet(vlm, None, None), TemplateRegistry(tmp_path))
+    result = pipe.process_page(PageImage(page, "form.png"))
+
+    assert result.data == {"name": "Revised", "second": "Keep", "third": "Review"}
+    assert all(f.status == "low_confidence" for f in result.fields.values())
+    assert result.fields["name"].alternatives == ["Original"]
+    assert result.fields["name"].sources[-1].reader == "field_retry:test#0"
+    vlm.cache_image.assert_called_once_with(page)
+    calls = vlm.generate_json.call_args_list
+    assert len(calls) == 4
+    assert all(call.args[1][0] is page for call in calls)
+    assert all(call.kwargs["retries"] == 0 for call in calls[1:])
+
+
+def test_http_cache_reuses_encoding_only_for_the_current_page(monkeypatch):
+    first = Image.new("RGB", (10, 10), "white")
+    second = Image.new("RGB", (10, 10), "black")
+    encode = Mock(side_effect=["encoded-first", "encoded-second", "encoded-next-page"])
+    monkeypatch.setattr("ocragent.llm.openai_compat.image_to_data_url", encode)
+    response = Mock()
+    response.json.return_value = {"choices": [{"message": {"content": "{}"}}]}
+    vlm = OpenAICompatVLM("test", "http://localhost")
+    with vlm.client:
+        post = Mock(return_value=response)
+        monkeypatch.setattr(vlm.client, "post", post)
+        with vlm.cache_image(first):
+            vlm.generate("one", [first])
+            vlm.generate("two", [first])
+            vlm.generate("other", [second])
+        with vlm.cache_image(second):
+            vlm.generate("next page", [second])
+    assert [call.args[0] for call in encode.call_args_list] == [first, second, second]
+    assert [
+        call.kwargs["json"]["messages"][0]["content"][0]["image_url"]["url"] for call in post.call_args_list
+    ] == ["encoded-first", "encoded-first", "encoded-second", "encoded-next-page"]
+
+
+def test_mlx_cache_reuses_image_file_and_features_for_one_page(monkeypatch):
+    mlx = ModuleType("mlx_vlm")
+    mlx.VisionFeatureCache = Mock(side_effect=object)
+    mlx.generate = Mock(return_value="{}")
+    prompt_utils = ModuleType("mlx_vlm.prompt_utils")
+    prompt_utils.apply_chat_template = Mock(return_value="prompt")
+    monkeypatch.setitem(sys.modules, "mlx_vlm", mlx)
+    monkeypatch.setitem(sys.modules, "mlx_vlm.prompt_utils", prompt_utils)
+    monkeypatch.setattr("ocragent.llm.mlx_backend._load", lambda _: (None, None, None))
+    vlm = MLXVLM("test")
+
+    first = Image.new("RGB", (10, 10), "white")
+    with vlm.cache_image(first):
+        vlm.generate("one", [first])
+        vlm.generate("two", [first])
+        path = Path(mlx.generate.call_args.args[3][0])
+        assert path.is_file()
+    assert not path.exists()
+    second = Image.new("RGB", (10, 10), "black")
+    with vlm.cache_image(second):
+        vlm.generate("three", [second])
+
+    one, two, three = mlx.generate.call_args_list
+    assert one.args[3] == two.args[3] != three.args[3]
+    assert one.kwargs["vision_cache"] is two.kwargs["vision_cache"]
+    assert two.kwargs["vision_cache"] is not three.kwargs["vision_cache"]

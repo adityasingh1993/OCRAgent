@@ -6,6 +6,7 @@ import io
 import json
 import re
 from abc import ABC, abstractmethod
+from contextlib import nullcontext
 from typing import Any
 
 from PIL import Image
@@ -15,6 +16,10 @@ class VLM(ABC):
     """A vision-language model that maps (images, prompt) -> text."""
 
     name: str
+
+    def cache_image(self, image: Image.Image):
+        """Scope reuse of a prepared image to a batch of requests."""
+        return nullcontext()
 
     @abstractmethod
     def generate(

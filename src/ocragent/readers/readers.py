@@ -75,6 +75,19 @@ def read_page(vlm: VLM, page: Image.Image, t: Template, fields: list[FieldSpec],
     return results
 
 
+def read_field_on_page(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, max_tokens: int) -> Candidate | None:
+    try:
+        response = vlm.generate_json(prompts.whole_page_field_prompt(t, f), [page], prompts.SYSTEM,
+                                     max_tokens=max_tokens, retries=0)
+    except Exception as e:
+        log.warning("whole-page field retry %s failed (%s)", f.key, type(e).__name__)
+        return None
+    if not isinstance(response, dict) or "v" not in response or response.keys() - {"v", "c", "x", "u"}:
+        return None
+    return Candidate(f"field_retry:{vlm.name}#0", "field_retry", response["v"],
+                     corrected=_flag(response, "c"), cancelled=_flag(response, "x"), unsure=_flag(response, "u"))
+
+
 # ------------------------------------------------------------------ crop readers
 def read_crop(vlm: VLM, crop: Image.Image, t: Template, f: FieldSpec, family: str, votes: int,
               temperature: float, max_tokens: int, weight: float = 1.0) -> list[Candidate]:

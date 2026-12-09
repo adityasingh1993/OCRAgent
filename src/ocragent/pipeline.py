@@ -9,7 +9,7 @@ from typing import Any
 from PIL import Image
 
 from . import __version__
-from .agents.adjudicator import ReActAdjudicator, ladder
+from .agents.adjudicator import ReActAdjudicator, ladder, retry_whole_page_field
 from .config import Settings
 from .identify import identify
 from .io import PageImage, load_document
@@ -149,8 +149,19 @@ class Pipeline:
 
         results = {f.key: reconcile(f, cands[f.key], t, s) for f in fields}
 
+        if s.adjudicator.strategy == "whole_page_retry":
+            tic = time.time()
+            violations = check_rules({key: result.value for key, result in results.items()}, t)
+            rule_fields = {key for violation in violations for key in violation["fields"]}
+            retry_fields = [f for f in fields if results[f.key].status == "low_confidence" or f.key in rule_fields]
+            if retry_fields:
+                retry_image = resize_max(work, s.reading.max_page_side)
+                with m.primary.cache_image(retry_image):
+                    for f in retry_fields:
+                        results[f.key] = retry_whole_page_field(retry_image, t, f, m.primary, s, results[f.key])
+            timings["whole_page_retry"] = time.time() - tic
         # 3) crop verification
-        if s.mode != "fast":
+        elif s.mode != "fast":
             tic = time.time()
             need_fields = [
                 f for f in fields

@@ -140,6 +140,16 @@ Writes `outputs/eval_report.md`, `outputs/errors.csv`, and `outputs/calibration_
 
 Use fresh extraction JSON for calibration. Older JSON contributes only fields already marked `verified`. A fitted threshold above 1 disables verification for a category when the calibration sample cannot meet the requested precision. Review held-out precision and coverage before applying thresholds.
 
+### Experimental whole-page field retries
+
+```bash
+ocragent extract /path/to/forms --mode fast --whole-page-retry --out outputs/whole_page_retry
+```
+
+After the initial reads on recognized forms, the primary model receives one request per low-confidence field. Each request shows the whole page and asks for only that field. A nonblank, valid response that the model did not mark uncertain can replace the value. The result stays low confidence and retains the earlier readings. This strategy replaces crop verification and the adjudication ladder. It can also be enabled through `adjudicator.strategy: whole_page_retry`.
+
+OCRAgent reuses the prepared page image across retries. Ollama and other HTTP backends still receive the image with each request. MLX reuses one temporary image file per page and shares a vision feature cache across retries when the installed MLX-VLM version supports it.
+
 ---
 
 ## Running with `mlx_vlm.server`, Ollama, or vLLM

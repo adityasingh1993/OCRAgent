@@ -47,7 +47,7 @@ class DecisionSettings(BaseModel):
 
 
 class AdjudicatorSettings(BaseModel):
-    strategy: Literal["ladder", "react"] = "ladder"
+    strategy: Literal["ladder", "react", "whole_page_retry"] = "ladder"
     max_steps: int = 4
 
 

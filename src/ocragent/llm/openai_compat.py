@@ -1,6 +1,9 @@
 """OpenAI-compatible HTTP backend (Ollama, LM Studio, vLLM, SGLang, mlx_vlm.server)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import httpx
 from PIL import Image
 
@@ -13,12 +16,23 @@ class OpenAICompatVLM(VLM):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.client = httpx.Client(timeout=timeout_s, headers={"Authorization": f"Bearer {api_key}"})
+        self._cached_image: ContextVar[tuple[Image.Image, str] | None] = ContextVar("http_image", default=None)
+
+    @contextmanager
+    def cache_image(self, image: Image.Image):
+        token = self._cached_image.set((image, image_to_data_url(image)))
+        try:
+            yield
+        finally:
+            self._cached_image.reset(token)
 
     def generate(self, prompt, images=None, system=None, max_tokens=512, temperature=0.0, json_mode=False) -> str:
         text_prompt = f"{prompt}\n\nRespond with JSON only." if json_mode else prompt
         content: list[dict] = []
+        cached = self._cached_image.get()
         for img in images or []:
-            content.append({"type": "image_url", "image_url": {"url": image_to_data_url(img)}})
+            url = cached[1] if cached and cached[0] is img else image_to_data_url(img)
+            content.append({"type": "image_url", "image_url": {"url": url}})
         content.append({"type": "text", "text": text_prompt})
         messages = []
         if system:

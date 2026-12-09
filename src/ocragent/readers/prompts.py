@@ -71,6 +71,17 @@ Return COMPACT JSON mapping every listed key directly to its value (only use {{"
 {{"fields": {{"<key>": <value or null>, ...}}}}"""
 
 
+def whole_page_field_prompt(t: Template, f: FieldSpec) -> str:
+    field = json.dumps(_field_line(f, t), ensure_ascii=False)
+    marking = f"\n{_mark_rules(t)} Use the selected option key, list of keys, or checkbox boolean as appropriate." if f.type in CHOICES else ""
+    return f"""Read only the specified field on this full {t.name} page ({t.locale}).
+Field: {field}{marking}
+Use the printed field label and section to identify the row. Ignore all other fields.
+Copy the visible value exactly. Return null for a blank field and set "u" to true if the reading is uncertain.
+Return one JSON object with only these keys: {{"v": <value or null>, "u": false, "c": false, "x": false}}.
+Use "c" for a corrected value and "x" for a canceled value."""
+
+
 def crop_prompt(t: Template, f: FieldSpec) -> str:
     d = _field_line(f, t)
     extra = ""

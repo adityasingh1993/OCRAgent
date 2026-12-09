@@ -8,6 +8,9 @@ from __future__ import annotations
 import os
 import tempfile
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
+from pathlib import Path
 from typing import Any
 
 from PIL import Image
@@ -37,6 +40,24 @@ class MLXVLM(VLM):
     def __init__(self, model: str):
         self.name = model
         self.model_id = model
+        self._cached_image: ContextVar[tuple[Image.Image, str, Any] | None] = ContextVar("mlx_image", default=None)
+
+    @contextmanager
+    def cache_image(self, image: Image.Image):
+        try:
+            from mlx_vlm import VisionFeatureCache  # type: ignore
+        except ImportError:
+            vision_cache = None
+        else:
+            vision_cache = VisionFeatureCache()
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "page.png")
+            image.save(path)
+            token = self._cached_image.set((image, path, vision_cache))
+            try:
+                yield
+            finally:
+                self._cached_image.reset(token)
 
     def generate(self, prompt, images=None, system=None, max_tokens=512, temperature=0.0, json_mode=False) -> str:
         from mlx_vlm import generate  # type: ignore
@@ -50,18 +71,26 @@ class MLXVLM(VLM):
         formatted = apply_chat_template(processor, config, full_prompt, num_images=len(images))
 
         tmp_paths = []
+        image_paths = []
+        cached = self._cached_image.get()
         try:
             for img in images:  # mlx-vlm is most robust with file paths
+                if cached and cached[0] is img:
+                    image_paths.append(cached[1])
+                    continue
                 fd, p = tempfile.mkstemp(suffix=".png")
                 os.close(fd)
-                img.save(p)
                 tmp_paths.append(p)
+                img.save(p)
+                image_paths.append(p)
             kwargs = dict(max_tokens=max_tokens, verbose=False)
+            if cached and cached[2] is not None and image_paths == [cached[1]]:
+                kwargs["vision_cache"] = cached[2]
             if temperature and temperature > 0:
                 kwargs["temperature"] = temperature
             else:
                 kwargs["temperature"] = 0.0
-            out = generate(model, processor, formatted, tmp_paths or None, **kwargs)
+            out = generate(model, processor, formatted, image_paths or None, **kwargs)
         finally:
             for p in tmp_paths:
                 try:

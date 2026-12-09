@@ -14,14 +14,44 @@ from typing import Callable
 from PIL import Image
 
 from ..config import Settings
-from ..llm import ModelSet
+from ..llm import ModelSet, VLM
+from ..output import FieldResult
 from ..readers import prompts
-from ..readers.readers import Candidate, read_crop, read_ocr
+from ..readers.readers import Candidate, read_crop, read_field_on_page, read_ocr
+from ..reconcile import reconcile
 from ..templates.model import CHOICES, FieldSpec, Template
-from ..validate import normalize, validate_field
+from ..validate import compare_key, normalize, validate_field
 from ..vision.image_ops import apply_dropout, binarize, crop_norm, enhance_contrast, upscale_crop
 
 log = logging.getLogger(__name__)
+
+
+def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VLM,
+                           s: Settings, previous: FieldResult) -> FieldResult:
+    candidate = read_field_on_page(vlm, page, t, f, s.reading.max_tokens_crop)
+    if candidate is None:
+        return previous
+    if isinstance(candidate.raw, dict) or (isinstance(candidate.raw, list) and f.type not in CHOICES):
+        return previous
+    retry = reconcile(f, [candidate], t, s)
+    sources = previous.sources + retry.sources
+    if (candidate.raw in (None, "", []) or candidate.unsure or retry.value is None
+            or retry.errors or "cancelled" in retry.flags):
+        previous.sources = sources
+        return previous
+
+    retry.sources = sources
+    retry.bbox = previous.bbox
+    retry.status = "low_confidence"
+    retry.verification_eligible = False
+    retry.flags.append("field_retry_accepted")
+    seen = {compare_key(retry.value, f)}
+    for value in [previous.value, *previous.alternatives]:
+        key = compare_key(value, f)
+        if key not in seen:
+            retry.alternatives.append(value)
+            seen.add(key)
+    return retry
 
 
 def ladder(page: Image.Image, box: list[float], t: Template, f: FieldSpec, models: ModelSet, s: Settings

@@ -9,7 +9,7 @@ from typing import Any
 from PIL import Image
 
 from ..llm import VLM
-from ..templates.model import FieldSpec, FieldType, Template
+from ..templates.model import CHOICES, FieldSpec, FieldType, Template
 from ..vision.image_ops import crop_norm, resize_max, upscale_crop
 from . import prompts
 
@@ -75,14 +75,39 @@ def read_page(vlm: VLM, page: Image.Image, t: Template, fields: list[FieldSpec],
     return results
 
 
-def read_field_on_page(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, max_tokens: int) -> Candidate | None:
+def _printed_value(response: dict, f: FieldSpec):
+    if response.get("status") != "found":
+        return None
+    if f.type not in CHOICES:
+        value = response.get("value")
+        return value if isinstance(value, str) and value.strip() else None
+    selected = response.get("selected_options")
+    if not isinstance(selected, list) or not selected:
+        return None
+    allowed = {o.label.casefold(): o.value for o in f.options}
+    if any(not isinstance(label, str) or label.strip().casefold() not in allowed for label in selected):
+        return None
+    values = list(dict.fromkeys(allowed[label.strip().casefold()] for label in selected))
+    if f.type == FieldType.multi_choice:
+        return values
+    return values[0] if len(values) == 1 else None
+
+
+def read_field_on_page(vlm: VLM, page: Image.Image, t: Template, f: FieldSpec, max_tokens: int,
+                       printed_label: bool = False) -> Candidate | None:
+    prompt = prompts.printed_label_prompt(t, f) if printed_label else prompts.whole_page_field_prompt(t, f)
     try:
-        response = vlm.generate_json(prompts.whole_page_field_prompt(t, f), [page], prompts.SYSTEM,
+        response = vlm.generate_json(prompt, [page], prompts.SYSTEM,
                                      max_tokens=max_tokens, retries=0)
     except Exception as e:
         log.warning("whole-page field retry %s failed (%s)", f.key, type(e).__name__)
         return None
-    if not isinstance(response, dict) or "v" not in response or response.keys() - {"v", "c", "x", "u"}:
+    if not isinstance(response, dict):
+        return None
+    if printed_label:
+        value = _printed_value(response, f)
+        return Candidate(f"field_retry:{vlm.name}#0", "field_retry", value) if value is not None else None
+    if "v" not in response or response.keys() - {"v", "c", "x", "u"}:
         return None
     return Candidate(f"field_retry:{vlm.name}#0", "field_retry", response["v"],
                      corrected=_flag(response, "c"), cancelled=_flag(response, "x"), unsure=_flag(response, "u"))

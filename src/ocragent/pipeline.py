@@ -124,6 +124,7 @@ class Pipeline:
         timings["page_read"] = time.time() - tic
 
         # 2) ONNX CNN / CV mark reading & empty-ink detection where ROIs are known
+        ref_img = None
         if registered:
             ref_path = self.registry.reference_path(t)
             ref_img = Image.open(ref_path).convert("RGB") if ref_path else None
@@ -208,7 +209,8 @@ class Pipeline:
                 retry_image = resize_max(work, s.reading.max_page_side)
                 with m.primary.cache_image(retry_image):
                     for f in retry_fields:
-                        results[f.key] = retry_whole_page_field(retry_image, t, f, m.primary, s, results[f.key])
+                        results[f.key] = retry_whole_page_field(
+                            retry_image, t, f, m.primary, s, results[f.key], aligned=work, reference=ref_img)
                 values = {k: r.value for k, r in results.items()}
                 violations = check_rules(values, t)
             timings["whole_page_retry"] = time.time() - tic
@@ -266,5 +268,6 @@ class Pipeline:
             "models": {"primary": m.primary, "escalation": m.escalation, "ocr": m.ocr},
             "adjudicator": "react" if self.s.adjudicator.strategy == "react" else "ladder",
             "whole_page_retry": self.s.adjudicator.retry_enabled,
+            "printed_label_retry": self.s.adjudicator.printed_label_retry,
             "timings_s": {k: round(v, 2) for k, v in timings.items()},
         }

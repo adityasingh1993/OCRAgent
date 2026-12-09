@@ -71,6 +71,29 @@ Return COMPACT JSON mapping every listed key directly to its value (only use {{"
 {{"fields": {{"<key>": <value or null>, ...}}}}"""
 
 
+def printed_label_prompt(t: Template, f: FieldSpec) -> str:
+    spec = {"printed_label": f.label, "section": f.section, "field_type": f.type.value}
+    if f.hint:
+        spec["reading_hint"] = f.hint
+    if f.format or f.type == FieldType.date:
+        spec["format"] = f.format or t.date_format
+    if f.type in CHOICES:
+        spec["options"] = [o.label for o in f.options]
+        rule = ("Use the exact printed option labels in selected_options, and set value to null. "
+                "Inspect every option and count only a visible mark tied to this question. "
+                "Use status blank when the target group is visibly unmarked. " + _mark_rules(t))
+    else:
+        rule = ("Copy only the visible handwritten value as a string and leave selected_options empty. "
+                "Use status blank when the associated value area is visibly empty.")
+    return (
+        f"Find this label on the full {t.name} form ({t.locale}). Use layout and borders to find its own value.\n"
+        f"{json.dumps(spec, ensure_ascii=False)}\n{rule}\n"
+        "Use found only when there is visible evidence for the value. Use not_found if you cannot locate the label, "
+        "or uncertain if you cannot read the value. Do not infer from another field. "
+        "For a status other than found return null and an empty array. "
+        'Return one JSON object only: {"status":"found|blank|not_found|uncertain","value":null,"selected_options":[]}.')
+
+
 def whole_page_field_prompt(t: Template, f: FieldSpec) -> str:
     field = json.dumps(_field_line(f, t), ensure_ascii=False)
     marking = f"\n{_mark_rules(t)} Use the selected option key, list of keys, or checkbox boolean as appropriate." if f.type in CHOICES else ""

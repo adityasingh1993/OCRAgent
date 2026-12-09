@@ -19,16 +19,31 @@ from ..output import FieldResult
 from ..readers import prompts
 from ..readers.readers import Candidate, read_crop, read_field_on_page, read_ocr
 from ..reconcile import reconcile
-from ..templates.model import CHOICES, FieldSpec, Template
+from ..templates.model import CHOICES, FieldSpec, Option, Template
+from ..vision.marks import _ref_diff_scores
 from ..validate import compare_key, normalize, validate_field
 from ..vision.image_ops import apply_dropout, binarize, crop_norm, enhance_contrast, upscale_crop
 
 log = logging.getLogger(__name__)
 
 
+def _blank_has_evidence(previous, retry, f, t, aligned, reference):
+    if f.type in CHOICES:
+        return any(source.reader.startswith("marks:") and source.value is not None
+                   and compare_key(source.value, f) == compare_key(retry.value, f)
+                   for source in previous.sources)
+    if aligned is None or reference is None or not f.roi:
+        return False
+    area = Option(value=f.key, label=f.label, roi=f.roi)
+    scores = _ref_diff_scores(aligned, reference, [area], t.dropout_colors, pad=0.0)
+    return scores[f.key] >= 0.015
+
+
 def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VLM,
-                           s: Settings, previous: FieldResult) -> FieldResult:
-    candidate = read_field_on_page(vlm, page, t, f, s.reading.max_tokens_crop)
+                           s: Settings, previous: FieldResult, *, aligned: Image.Image | None = None,
+                           reference: Image.Image | None = None) -> FieldResult:
+    printed_label = s.adjudicator.printed_label_retry
+    candidate = read_field_on_page(vlm, page, t, f, s.reading.max_tokens_crop, printed_label)
     if candidate is None:
         return previous
     if isinstance(candidate.raw, dict) or (isinstance(candidate.raw, list) and f.type not in CHOICES):
@@ -48,6 +63,10 @@ def retry_whole_page_field(page: Image.Image, t: Template, f: FieldSpec, vlm: VL
         previous.sources = sources
         return previous
 
+    if printed_label and previous.value is None and not _blank_has_evidence(previous, retry, f, t, aligned, reference):
+        previous.sources = sources
+        previous.flags.append("field_retry_insufficient_ink")
+        return previous
     retry.sources = sources
     retry.bbox = previous.bbox
     retry.status = "low_confidence"

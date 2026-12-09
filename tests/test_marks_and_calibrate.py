@@ -286,6 +286,27 @@ def test_whole_page_retry_requires_corroboration_to_replace_valid_value(sources,
     assert result.sources[-1].reader == "field_retry:test#0"
 
 
+def test_printed_label_retry_checks_visible_ink():
+    f = FieldSpec(key="mother.name", label="MÃE", type=FieldType.name, roi=[0.1, 0.1, 0.9, 0.9])
+    t = Template(id="t", name="t", country="BR", locale="pt-BR", fields=[f])
+    previous = FieldResult(key=f.key, label=f.label, type="name")
+    s = Settings.model_validate({"adjudicator": {"printed_label_retry": True}})
+    vlm = Mock(spec=VLM)
+    vlm.name = "test"
+    vlm.generate_json.return_value = {"status": "found", "value": "Ana", "selected_options": []}
+    page = Image.new("RGB", (100, 100), "white")
+    reference = page.copy()
+    blank = retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference)
+    assert blank.value is None
+    prompt = vlm.generate_json.call_args.args[0]
+    assert f.label in prompt and f.key not in prompt
+    ImageDraw.Draw(page).line((20, 50, 80, 50), fill="black", width=5)
+    filled = retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference)
+    assert filled.value == "Ana"
+    vlm.generate_json.return_value = {"status": "uncertain", "value": "Guess"}
+    assert retry_whole_page_field(page, t, f, vlm, s, previous, aligned=page, reference=reference).value is None
+
+
 def test_http_cache_reuses_encoding_only_for_the_current_page(monkeypatch):
     first = Image.new("RGB", (10, 10), "white")
     second = Image.new("RGB", (10, 10), "black")

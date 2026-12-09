@@ -142,6 +142,8 @@ Use fresh extraction JSON for calibration. Older JSON contributes only fields al
 
 ### Experimental whole-page field retries
 
+Use `ocragent extract /path/to/forms --mode fast --printed-label-retry --out outputs/printed_label` to test the printed-label prompt after extraction. It requires a `found` response. Filling a blank text field requires a registered reference and at least 1.5% changed pixels in the field area. Filling a blank choice requires a matching mark reading. The threshold is experimental.
+
 ```bash
 ocragent extract /path/to/forms --mode fast --whole-page-retry --out outputs/whole_page_retry
 ocragent extract /path/to/forms --mode accurate --whole-page-retry --out outputs/accurate_whole_page_retry

@@ -37,7 +37,10 @@ def _field_line(f: FieldSpec, t: Template) -> dict:
 
 def _mark_rules(t: Template) -> str:
     marks = "; ".join(_MARK_TEXT.get(m, m) for m in t.mark_semantics)
-    return f"An option counts as selected if it has: {marks}."
+    rule = f"An option counts as selected if it has: {marks}."
+    if "strikethrough" in t.mark_semantics:
+        rule += ' Return the struck-through option as the selected value with "x": false. Apply cancellation rules only to non-option values.'
+    return rule
 
 
 def page_prompt(t: Template, fields: list[FieldSpec]) -> str:
@@ -77,11 +80,14 @@ def crop_prompt(t: Template, f: FieldSpec) -> str:
         extra += ("\nThe value is written one character per box; read box by box, left to right, joining consecutive "
                   "letters into normal words without spaces between boxes. Ignore faint printed placeholder words.")
     target = "pre-printed value" if f.style == "printed" else "handwritten/marked value"
+    cancellation = 'Fully crossed out -> null, "x": true.'
+    if f.type in CHOICES and "strikethrough" in t.mark_semantics:
+        cancellation = ""
     return f"""This image is a zoomed crop of ONE field from a {t.name} ({t.locale}).
 Field: {json.dumps(d, ensure_ascii=False)}{extra}
 The crop may include parts of neighbouring fields or printed labels; read ONLY the {target} for THIS field.
 Transcribe exactly as written (dates/times: digits as written). Overwritten -> final value, "c": true.
-Fully crossed out -> null, "x": true. Empty -> null. Unsure -> "u": true.
+{cancellation} Empty -> null. Unsure -> "u": true.
 Return JSON: {{"v": <value or null>, "c": false, "x": false, "u": false}}"""
 
 

@@ -7,16 +7,16 @@ from typing import Any
 from .config import Settings
 from .output import FieldResult, SourceReading
 from .readers.readers import Candidate
-from .templates.model import FieldSpec, FieldType, Template
+from .templates.model import CHOICES, FieldSpec, FieldType, Template
 from .validate import CHECKSUM_VALIDATORS, compare_key, normalize, validate_field
 
 EMPTY = "∅"
 
 
-def _norm(c: Candidate, f: FieldSpec, t: Template, text_case: str) -> tuple[Any, str | None]:
-    if c.cancelled and not (c.raw not in (None, "") and c.corrected):
-        return (False if f.type == FieldType.checkbox else None), None
-    return normalize(c.raw, f, t, text_case)
+def _is_cancelled(c: Candidate, f: FieldSpec, t: Template) -> bool:
+    if c.raw not in (None, "", []) and (c.corrected or (f.type in CHOICES and "strikethrough" in t.mark_semantics)):
+        return False
+    return c.cancelled
 
 
 def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) -> FieldResult:
@@ -29,7 +29,10 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
     groups: dict[str, dict] = defaultdict(lambda: {"w": 0.0, "fams": set(), "cands": [], "norm": None, "err": None})
     total_w = 0.0
     for c in cands:
-        nv, err = _norm(c, f, t, s.output.text_case)
+        if _is_cancelled(c, f, t):
+            nv, err = (False if f.type == FieldType.checkbox else None), None
+        else:
+            nv, err = normalize(c.raw, f, t, s.output.text_case)
         key = compare_key(nv, f) if err is None or nv is not None else compare_key(c.raw, f)
         g = groups[key]
         g["w"] += c.weight
@@ -60,7 +63,7 @@ def reconcile(f: FieldSpec, cands: list[Candidate], t: Template, s: Settings) ->
 
     if any(c.corrected for c in win["cands"]):
         res.flags.append("overwritten")
-    if any(c.cancelled for c in win["cands"]):
+    if any(_is_cancelled(c, f, t) for c in win["cands"]):
         res.flags.append("cancelled")
     unsure = sum(c.weight for c in win["cands"] if c.unsure) > 0.5 * win["w"]
     if unsure:

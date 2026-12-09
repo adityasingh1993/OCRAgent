@@ -51,6 +51,22 @@ def test_overwrite_flag():
     assert r.status == "verified" and "overwritten" in r.flags
 
 
+def test_struck_through_option_keeps_crop_vote():
+    f = FieldSpec(key="choice", label="Choice", type=FieldType.choice,
+                  options=[Option(value="yes", label="S"), Option(value="no", label="N")])
+    t = T.model_copy(update={"mark_semantics": ["x", "strikethrough"]})
+    candidates = [C("page", "N", 1.0), C("marks", "yes", 0.85),
+                  C("crop", "S", 0.5, cancelled=True), C("crop", "S", 0.5, cancelled=True)]
+    result = reconcile(f, candidates, t, S)
+    assert result.value == "yes" and result.status == "low_confidence"
+    assert [source.value for source in result.sources[-2:]] == ["yes", "yes"]
+    assert "cancelled" not in result.flags
+    assert reconcile(f, candidates, T, S).value == "no"
+
+    blank = reconcile(f, [C("crop", None, cancelled=True)], t, S)
+    assert blank.value is None and "cancelled" in blank.flags
+
+
 def test_choice_dates_normalised():
     f = FieldSpec(key="d", label="Birth", type=FieldType.date)
     r = reconcile(f, [C("page", "3/22/25"), C("crop", "03/22/25")], T, S)

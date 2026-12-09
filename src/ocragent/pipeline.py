@@ -95,7 +95,7 @@ class Pipeline:
     def _process(self, pg: PageImage, template_id: str | None, timings: dict, t0: float) -> FormResult:
         s = self.s
         m = self.models
-        if s.mode != "max":  # OCR specialist + escalation model only in max mode
+        if s.mode == "fast":  # fast mode uses primary model only (single whole-page pass)
             m = ModelSet(self.models.primary, None, None, self.models.ocr_prompt)
         page = normalize_page(pg.image)
 
@@ -149,7 +149,11 @@ class Pipeline:
         # 3) crop verification
         if s.mode != "fast":
             tic = time.time()
-            need_fields = [f for f in fields if results[f.key].status == "low_confidence"]
+            need_fields = [
+                f for f in fields
+                if results[f.key].status == "low_confidence"
+                or (s.mode == "max" and results[f.key].status != "empty")
+            ]
             unlocated = [f for f in need_fields if not boxes.get(f.key)]
             if unlocated:
                 located = locate_fields_batch(m.primary, work, t, unlocated, s.reading.grounding_coords,

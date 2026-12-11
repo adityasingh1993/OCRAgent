@@ -40,8 +40,9 @@ def identify(page: Image.Image, registry: TemplateRegistry, vlm: VLM, s: Setting
 
     # 1) registration against reference images (deterministic, most reliable)
     best: tuple[Template, Registration] | None = None
+    page_features = {}
     for t in templates:
-        reg = _try_register(page, t, registry, s)
+        reg = _try_register(page, t, registry, s, page_features)
         if reg and reg.ok and (best is None or reg.inliers > best[1].inliers):
             best = (t, reg)
     if best:
@@ -75,13 +76,15 @@ def identify(page: Image.Image, registry: TemplateRegistry, vlm: VLM, s: Setting
     return Identification(None, "none", 0.0, rot_ccw, title_text=title)
 
 
-def _try_register(page: Image.Image, t: Template, registry: TemplateRegistry, s: Settings) -> Registration | None:
+def _try_register(page: Image.Image, t: Template, registry: TemplateRegistry, s: Settings,
+                  page_features=None) -> Registration | None:
     ref_path = registry.reference_path(t)
     if not ref_path:
         return None
     try:
         ref = Image.open(ref_path).convert("RGB")
-        return register(page, ref, s.registration.min_inliers, s.registration.min_inlier_ratio)
+        return register(page, ref, s.registration.min_inliers, s.registration.min_inlier_ratio,
+                        page_features=page_features)
     except Exception as e:
         log.warning("registration with %s failed: %s", t.id, e)
         return None

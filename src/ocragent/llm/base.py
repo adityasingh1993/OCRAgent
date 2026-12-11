@@ -44,6 +44,10 @@ class VLM(ABC):
                 last_err = e
         raise ValueError(f"{self.name}: could not parse JSON: {last_err}")
 
+    def generate_schema_json(self, prompt, images, system, schema, max_tokens):
+        """Use prompt-guided JSON on backends without native schema constraints."""
+        return self.generate_json(prompt, images, system, max_tokens=max_tokens, retries=0)
+
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)
 _THINK = re.compile(r"<think>.*?</think>", re.S | re.I)

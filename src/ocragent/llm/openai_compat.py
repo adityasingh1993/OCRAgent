@@ -7,13 +7,15 @@ from contextvars import ContextVar
 import httpx
 from PIL import Image
 
-from .base import VLM, image_to_data_url, strip_thinking
+from .base import VLM, image_to_data_url, parse_json_loose, strip_thinking
 
 
 class OpenAICompatVLM(VLM):
-    def __init__(self, model: str, base_url: str, api_key: str = "local", timeout_s: float = 600):
+    def __init__(self, model: str, base_url: str, api_key: str = "local", timeout_s: float = 600,
+                 *, disable_thinking: bool = False):
         self.name = model
         self.model = model
+        self.disable_thinking = disable_thinking
         self.base_url = base_url.rstrip("/")
         self.client = httpx.Client(timeout=timeout_s, headers={"Authorization": f"Bearer {api_key}"})
         self._cached_image: ContextVar[tuple[Image.Image, str] | None] = ContextVar("http_image", default=None)
@@ -26,7 +28,13 @@ class OpenAICompatVLM(VLM):
         finally:
             self._cached_image.reset(token)
 
-    def generate(self, prompt, images=None, system=None, max_tokens=512, temperature=0.0, json_mode=False) -> str:
+    def generate_schema_json(self, prompt, images, system, schema, max_tokens):
+        response_format = {"type": "json_schema", "json_schema": {"name": "review", "strict": True, "schema": schema}}
+        return parse_json_loose(self.generate(prompt, images, system, max_tokens, json_mode=True,
+                                              response_format=response_format))
+
+    def generate(self, prompt, images=None, system=None, max_tokens=512, temperature=0.0, json_mode=False,
+                 *, response_format=None) -> str:
         text_prompt = f"{prompt}\n\nRespond with JSON only." if json_mode else prompt
         content: list[dict] = []
         cached = self._cached_image.get()
@@ -44,7 +52,17 @@ class OpenAICompatVLM(VLM):
             "max_tokens": max_tokens,
             "temperature": temperature,
         }
-        r = self.client.post(f"{self.base_url}/chat/completions", json=body)
+        if self.disable_thinking:
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        if response_format is not None:
+            body["response_format"] = response_format
+        url = f"{self.base_url}/chat/completions"
+        try:
+            r = self.client.post(url, json=body)
+        except httpx.RemoteProtocolError:
+            # A model server can close a pooled connection between pages before
+            # sending response headers. Retry this stateless inference request once.
+            r = self.client.post(url, json=body)
         r.raise_for_status()
         msg = r.json()["choices"][0]["message"]
         out = strip_thinking(msg.get("content") or "")

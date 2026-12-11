@@ -14,6 +14,7 @@ openai:
   escalation_url: null                    # e.g. http://localhost:8113/v1
   api_key: "local"
   timeout_s: 600
+  fast_disable_thinking: false            # enable for Fast on a Qwen server supporting chat_template_kwargs
 
 models:
   # main reader (whole page + crops). Shared by fast, accurate and max.
@@ -35,11 +36,14 @@ models:
 mode: max
 
 reading:
+  structured_unknown_forms: false  # opt in to ordered rows and columns on unfamiliar layouts
   page_votes: 3               # whole-page reads (1st at temperature 0, rest sampled)
   page_chunk_size: 18         # max fields per whole-page call (prevents attention drift & context overflow)
   crop_votes: 2
   sample_temperature: 0.4
   max_tokens_page: 6144
+  max_tokens_unknown_page: 3072
+  max_unknown_page_side: 2304
   max_tokens_crop: 512
   max_page_side: 2048         # resize long side before sending the full page
   crop_padding: 0.25          # relative padding around located/ROI boxes

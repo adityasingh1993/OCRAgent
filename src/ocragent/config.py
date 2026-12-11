@@ -18,6 +18,7 @@ class OpenAISettings(BaseModel):
     ocr_url: Optional[str] = None
     api_key: str = "local"
     timeout_s: float = 600
+    fast_disable_thinking: bool = False
 
 
 class ModelSettings(BaseModel):
@@ -28,11 +29,14 @@ class ModelSettings(BaseModel):
 
 
 class ReadingSettings(BaseModel):
+    structured_unknown_forms: bool = False
     page_votes: int = 3
     page_chunk_size: int = 18
     crop_votes: int = 2
     sample_temperature: float = 0.4
     max_tokens_page: int = 6144
+    max_tokens_unknown_page: int = 3072
+    max_unknown_page_side: int = 2304
     max_tokens_crop: int = 512
     max_page_side: int = 2048
     crop_padding: float = 0.25

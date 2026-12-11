@@ -60,6 +60,8 @@ Pure Python + Pydantic + `mlx-vlm` / `httpx` keeps dependencies minimal, prompts
 
 All templates map local labels onto one shared canonical key dictionary ([`schema/master_schema.yaml`](schema/master_schema.yaml)) so downstream data-entry systems receive a uniform JSON schema across regions.
 
+For unfamiliar layouts, set `reading.structured_unknown_forms: true` in `config/settings.local.yaml` to enable the experimental document reader. Recognized purchase-order titles produce `data.header` and `data.line_items` per page. Other titles produce a header and tables with ordered columns and rows. Read `meta.unknown_reader` to distinguish these outputs from the label-pair fallback. All extracted values have low confidence.
+
 ---
 
 ## Quick Start on Apple Silicon Mac

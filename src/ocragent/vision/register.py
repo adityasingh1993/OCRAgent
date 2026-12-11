@@ -44,9 +44,14 @@ def _detector():
         return cv2.ORB_create(nfeatures=5000), cv2.NORM_HAMMING
 
 
-def _match(ref_kp, ref_des, img: Image.Image, det, norm):
+def _features(img, det):
     g, s = _gray_small(img)
     kp, des = det.detectAndCompute(g, None)
+    return kp, des, s
+
+
+def _match(ref_kp, ref_des, features, norm):
+    kp, des, s = features
     if des is None or ref_des is None or len(kp) < 8:
         return None, 0, 0.0
     matcher = cv2.BFMatcher(norm)
@@ -64,7 +69,7 @@ def _match(ref_kp, ref_des, img: Image.Image, det, norm):
 
 
 def register(img: Image.Image, reference: Image.Image, min_inliers: int = 40, min_ratio: float = 0.25,
-             try_mirror: bool = False) -> Registration:
+             try_mirror: bool = False, *, page_features=None) -> Registration:
     det, norm = _detector()
     ref_g, ref_s = _gray_small(reference)
     ref_kp, ref_des = det.detectAndCompute(ref_g, None)
@@ -74,21 +79,32 @@ def register(img: Image.Image, reference: Image.Image, min_inliers: int = 40, mi
     if try_mirror:
         candidates += [(r, True) for r in (0, 90, 180, 270)]
     for rot, mirror in candidates:
-        cand = rotate_k90(img, rot)
-        if mirror:
-            cand = cand.transpose(Image.FLIP_LEFT_RIGHT)
-        H, inl, ratio = _match(ref_kp, ref_des, cand, det, norm)
+        key = (rot, mirror)
+        cand_size = img.size[::-1] if rot in (90, 270) else img.size
+        if page_features is not None and key in page_features:
+            features = page_features[key]
+        else:
+            cand = rotate_k90(img, rot)
+            if mirror:
+                cand = cand.transpose(Image.FLIP_LEFT_RIGHT)
+            features = _features(cand, det)
+            if page_features is not None:
+                page_features[key] = features
+        H, inl, ratio = _match(ref_kp, ref_des, features, norm)
         if H is None:
             continue
         S_chk = np.diag([1 / ref_s, 1 / ref_s, 1.0])
-        if not _sane(S_chk @ H, cand.size, reference.size):
+        if not _sane(S_chk @ H, cand_size, reference.size):
             continue
         if inl > best.inliers:
             best = Registration(False, rot, inl, ratio, None, None)
-            best_H = (H, cand)
+            best_H = (H, rot, mirror)
     if best_H is None:
         return best
-    H, cand = best_H
+    H, rot, mirror = best_H
+    cand = rotate_k90(img, rot)
+    if mirror:
+        cand = cand.transpose(Image.FLIP_LEFT_RIGHT)
     # H maps candidate(full-res) -> reference(small); scale to reference full-res
     S = np.diag([1 / ref_s, 1 / ref_s, 1.0])
     H_full = S @ H

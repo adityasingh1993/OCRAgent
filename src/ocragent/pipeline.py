@@ -10,6 +10,7 @@ from PIL import Image
 
 from . import __version__
 from .agents.adjudicator import ReActAdjudicator, ladder, retry_whole_page_field
+from .agents import unknown_form
 from .config import Settings
 from .identify import identify
 from .io import PageImage, load_document
@@ -248,10 +249,35 @@ class Pipeline:
         prompt = ("Extract every printed label and its handwritten/marked value from this form. "
                   "Transcribe exactly; empty -> null. Return JSON: {\"pairs\": [{\"label\": ..., \"value\": ...}]}")
         work = rotate_k90(page, ident.rotation_ccw)
+        image = resize_max(work, self.s.reading.max_page_side)
+        extra = {"title_text": ident.title_text}
+        system = prompts.SYSTEM
+        if self.s.reading.structured_unknown_forms:
+            system = unknown_form.SYSTEM
+            try:
+                args = (self.models.primary, image, ident.title_text)
+                try:
+                    kind, data, fields = unknown_form.read_populated(
+                        self.models.primary, resize_max(work, self.s.reading.max_unknown_page_side),
+                        ident.title_text, self.s.reading.max_tokens_unknown_page)
+                except (ValueError, TypeError) as exc:
+                    log.warning("Section or table layout invalid, retrying original reader: %s", exc)
+                    kind, data, fields = unknown_form.read_unknown(*args, self.s.reading.max_tokens_page)
+                    extra["source_layout_retry"] = True
+            except Exception as exc:
+                log.warning("Structured unknown reader failed, using label pairs: %s", exc)
+                extra["unknown_reader"] = "label_pair_fallback"
+                prompt = ("Transcribe printed and handwritten label-value pairs exactly, including table entries. "
+                          'Return {"pairs":[{"label":"...","value":"..."}]}.')
+            else:
+                timings["total"] = time.time() - t0
+                return FormResult(file=pg.source, page=pg.page_no, status="unknown_template",
+                                  orientation_deg=ident.rotation_ccw, data=data, native_data=data,
+                                  low_confidence_fields=list(fields), fields=fields,
+                                  meta=self._meta(timings) | extra | {"unknown_reader": kind})
         fields: dict[str, FieldResult] = {}
         try:
-            d = self.models.primary.generate_json(prompt, [resize_max(work, self.s.reading.max_page_side)],
-                                                  prompts.SYSTEM, max_tokens=self.s.reading.max_tokens_page)
+            d = self.models.primary.generate_json(prompt, [image], system, max_tokens=self.s.reading.max_tokens_page)
             for i, p in enumerate(d.get("pairs", []) if isinstance(d, dict) else []):
                 key = f"generic.{i:03d}"
                 fields[key] = FieldResult(key=key, label=str(p.get("label")), type="text", value=p.get("value"),
@@ -259,12 +285,16 @@ class Pipeline:
         except Exception as e:
             log.warning("generic extraction failed: %s", e)
         timings["total"] = time.time() - t0
+        if self.s.reading.structured_unknown_forms and not fields:
+            return FormResult(file=pg.source, page=pg.page_no, status="error",
+                              error="Unknown-form readers returned no usable fields",
+                              orientation_deg=ident.rotation_ccw, meta=self._meta(timings) | extra)
         return FormResult(file=pg.source, page=pg.page_no, status="unknown_template",
                           orientation_deg=ident.rotation_ccw,
                           data={f.label: f.value for f in fields.values()},
                           native_data={f.label: f.value for f in fields.values()},
                           low_confidence_fields=list(fields), fields=fields,
-                          meta=self._meta(timings) | {"title_text": ident.title_text})
+                          meta=self._meta(timings) | extra)
 
     def _meta(self, timings: dict) -> dict:
         m = self.s.models

@@ -62,6 +62,8 @@ All templates map local labels onto one shared canonical key dictionary ([`schem
 
 For unfamiliar layouts, set `reading.structured_unknown_forms: true` in `config/settings.local.yaml` to enable the experimental document reader. Recognized purchase-order titles produce `data.header` and `data.line_items` per page. Other titles produce a header and tables with ordered columns and rows. Read `meta.unknown_reader` to distinguish these outputs from the label-pair fallback. All extracted values have low confidence.
 
+Unknown-form results preserve the source extraction in `data`, `native_data`, and `fields`. The English layer adds `english_data`, keyed by the same field IDs as `fields` (including row and column indices). Each entry contains an English label and value. Translation uses text-only calls to the configured primary model. A missing or rejected translation appears as null and sets `meta.english_translation.status` to `partial`. Set `reading.translate_unknown_to_english: false` to skip those calls. Enable `output.unknown_annotation_dir` to see both languages next to the page image in the local HTML review.
+
 ---
 
 ## Quick Start on Apple Silicon Mac

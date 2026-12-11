@@ -36,6 +36,7 @@ models:
 mode: max
 
 reading:
+  translate_unknown_to_english: true
   structured_unknown_forms: false  # opt in to ordered rows and columns on unfamiliar layouts
   page_votes: 3               # whole-page reads (1st at temperature 0, rest sampled)
   page_chunk_size: 18         # max fields per whole-page call (prevents attention drift & context overflow)
@@ -65,6 +66,7 @@ registration:
   min_inlier_ratio: 0.25
 
 output:
+  unknown_annotation_dir: null # e.g. outputs/annotations for local page and model-call logs
   text_case: preserve         # preserve | upper | title
   save_debug_crops: false
 

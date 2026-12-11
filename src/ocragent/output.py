@@ -48,6 +48,7 @@ class FormResult(BaseModel):
     registered: bool = False
     data: dict[str, Any] = Field(default_factory=dict)          # canonical key -> normalised value
     native_data: dict[str, Any] = Field(default_factory=dict)   # native printed label -> native value
+    english_data: dict[str, dict[str, Any]] | None = None      # unknown form: field key -> translated label/value
     low_confidence_fields: list[str] = Field(default_factory=list)
     fields: dict[str, FieldResult] = Field(default_factory=dict)
     rule_violations: list[dict] = Field(default_factory=list)

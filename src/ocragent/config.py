@@ -30,6 +30,7 @@ class ModelSettings(BaseModel):
 
 class ReadingSettings(BaseModel):
     structured_unknown_forms: bool = False
+    translate_unknown_to_english: bool = True
     page_votes: int = 3
     page_chunk_size: int = 18
     crop_votes: int = 2
@@ -68,6 +69,7 @@ class RegistrationSettings(BaseModel):
 
 
 class OutputSettings(BaseModel):
+    unknown_annotation_dir: str | None = None
     text_case: Literal["preserve", "upper", "title"] = "preserve"
     save_debug_crops: bool = False
 

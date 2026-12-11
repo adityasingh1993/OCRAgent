@@ -11,6 +11,8 @@ from PIL import Image
 from . import __version__
 from .agents.adjudicator import ReActAdjudicator, ladder, retry_whole_page_field
 from .agents import unknown_form
+from .agents.english import translate_fields
+from .annotation_log import LoggedReader, PageLog
 from .config import Settings
 from .identify import identify
 from .io import PageImage, load_document
@@ -246,19 +248,42 @@ class Pipeline:
 
     # ------------------------------------------------------------------ unknown template
     def _generic(self, pg: PageImage, page: Image.Image, ident, timings, t0) -> FormResult:
+        work = rotate_k90(page, ident.rotation_ccw)
+        model = self.models.primary
+        page_log = None
+        directory = self.s.output.unknown_annotation_dir
+        if directory:
+            try:
+                page_log = PageLog(self.s.resolve(directory), pg.source, pg.page_no, work)
+                model = LoggedReader(model, page_log)
+            except OSError as exc:
+                log.warning("Could not start annotation log: %s", exc)
+        result = self._read_generic(pg, work, ident, timings, t0, model)
+        if self.s.reading.translate_unknown_to_english and result.fields:
+            started = time.monotonic()
+            translate_fields(result, model, self.s.reading.max_tokens_unknown_page)
+            result.meta["timings_s"]["english_translation"] = round(time.monotonic() - started, 2)
+            result.meta["timings_s"]["total"] = round(time.time() - t0, 2)
+        if page_log is not None:
+            try:
+                result.meta["annotation_review"] = page_log.finish(result)
+            except OSError as exc:
+                log.warning("Could not finish annotation log: %s", exc)
+        return result
+
+    def _read_generic(self, pg, work, ident, timings, t0, model) -> FormResult:
         prompt = ("Extract every printed label and its handwritten/marked value from this form. "
                   "Transcribe exactly; empty -> null. Return JSON: {\"pairs\": [{\"label\": ..., \"value\": ...}]}")
-        work = rotate_k90(page, ident.rotation_ccw)
         image = resize_max(work, self.s.reading.max_page_side)
         extra = {"title_text": ident.title_text}
         system = prompts.SYSTEM
         if self.s.reading.structured_unknown_forms:
             system = unknown_form.SYSTEM
             try:
-                args = (self.models.primary, image, ident.title_text)
+                args = (model, image, ident.title_text)
                 try:
                     kind, data, fields = unknown_form.read_populated(
-                        self.models.primary, resize_max(work, self.s.reading.max_unknown_page_side),
+                        model, resize_max(work, self.s.reading.max_unknown_page_side),
                         ident.title_text, self.s.reading.max_tokens_unknown_page)
                 except (ValueError, TypeError) as exc:
                     log.warning("Section or table layout invalid, retrying original reader: %s", exc)
@@ -277,7 +302,7 @@ class Pipeline:
                                   meta=self._meta(timings) | extra | {"unknown_reader": kind})
         fields: dict[str, FieldResult] = {}
         try:
-            d = self.models.primary.generate_json(prompt, [image], system, max_tokens=self.s.reading.max_tokens_page)
+            d = model.generate_json(prompt, [image], system, max_tokens=self.s.reading.max_tokens_page)
             for i, p in enumerate(d.get("pairs", []) if isinstance(d, dict) else []):
                 key = f"generic.{i:03d}"
                 fields[key] = FieldResult(key=key, label=str(p.get("label")), type="text", value=p.get("value"),
